@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,7 +124,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStream
 import java.util.UUID
 
-private enum class Panel { None, Audio, Subtitles, Info, Quality, Speed, Chapters, Version }
+private enum class Panel { None, Audio, Subtitles, SubtitleSearch, Info, Quality, Speed, Chapters, Version }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -574,7 +575,14 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 					},
 				)
 			}
+			else if (panel == Panel.SubtitleSearch) SubtitleSearchPanel(controller) {
+				panel = Panel.None
+				overlayVisible = false
+			}
 			else TrackPanel(
+				delayMs = controller.subtitleDelayMs,
+				onShift = controller::shiftSubtitles,
+				onSearch = if (controller.offline || controller.syncMode) null else ({ panel = Panel.SubtitleSearch }),
 				title = if (audio) "Audio" else "Sous-titres",
 				streams = if (audio) controller.audioStreams else controller.subtitleStreams,
 				selected = if (audio) controller.audioIndex else controller.subtitleIndex,
@@ -668,6 +676,9 @@ private fun TrackPanel(
 	streams: List<MediaStream>,
 	selected: Int?,
 	allowNone: Boolean,
+	delayMs: Long = 0L,
+	onShift: (Long) -> Unit = {},
+	onSearch: (() -> Unit)? = null,
 	onSelect: (Int?) -> Unit,
 ) {
 	Column(
@@ -681,10 +692,11 @@ private fun TrackPanel(
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
 		// With many languages the current one can be far down: the list opens on it so it can take the focus
-		val lead = if (allowNone) 5 else 0
+		val lead = if (allowNone) 8 + (if (onSearch != null) 1 else 0) else 0
 		val current = streams.indexOfFirst { it.index == selected }
 		val listState = androidx.compose.foundation.lazy.rememberLazyListState(
-			initialFirstVisibleItemIndex = if (current > 2) lead + current - 2 else 0,
+			// The row that takes the focus (the current language, or "off") must be on screen from the start
+			initialFirstVisibleItemIndex = ((if (current >= 0) lead + current else lead - 1) - 4).coerceAtLeast(0),
 		)
 		LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 			// Look of the subtitles, changed on the spot: the picture behind shows the result
@@ -704,7 +716,19 @@ private fun TrackPanel(
 						Settings.saveSubtitleBackground(backgrounds[(at + 1) % backgrounds.size].value)
 					}
 				}
+				// Out of step with the voices: half a second at a time, for this title only
+				item {
+					val shown = when {
+						delayMs == 0L -> "aucun"
+						delayMs > 0 -> "+" + (delayMs / 1000f).toString().replace('.', ',') + " s (plus tard)"
+						else -> (delayMs / 1000f).toString().replace('.', ',').replace("-", "−") + " s (plus tôt)"
+					}
+					T("DÉCALAGE · ${shown.uppercase()}", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp))
+				}
+				item { TrackRow("Afficher plus tôt  (−0,25 s)", selected = false, autoFocus = false) { onShift(-250) } }
+				item { TrackRow("Afficher plus tard  (+0,25 s)", selected = false, autoFocus = false) { onShift(250) } }
 				item { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
+				if (onSearch != null) item { TrackRow("Chercher sur Internet…", selected = false, autoFocus = false, onClick = onSearch) }
 			}
 			if (allowNone) item {
 				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
@@ -715,6 +739,80 @@ private fun TrackPanel(
 					selected = stream.index == selected,
 					autoFocus = stream.index == selected || (!allowNone && selected == null && stream == streams.first()),
 				) { onSelect(stream.index) }
+			}
+		}
+	}
+}
+
+private val searchLanguages = listOf(
+	"fre" to "Français", "eng" to "Anglais", "spa" to "Espagnol", "ger" to "Allemand", "ita" to "Italien", "por" to "Portugais",
+)
+
+/** Looks for subtitles on the Internet through the server, and adds the chosen ones to the title. */
+@Composable
+private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit) {
+	val scope = rememberCoroutineScope()
+	val preferred = mapOf("fr" to "fre", "en" to "eng", "es" to "spa", "de" to "ger", "it" to "ita")[Settings.subtitleLanguage] ?: "fre"
+	var language by remember { mutableStateOf(preferred) }
+	var results by remember { mutableStateOf<List<org.jellyfin.sdk.model.api.RemoteSubtitleInfo>?>(null) }
+	var failed by remember { mutableStateOf(false) }
+	var fetching by remember { mutableStateOf(false) }
+	LaunchedEffect(language) {
+		results = null
+		failed = false
+		controller.searchSubtitles(language)
+			.onSuccess { found -> results = found.sortedByDescending { it.downloadCount ?: 0 }.take(30) }
+			.onFailure { failed = true }
+	}
+
+	Column(
+		modifier = Modifier
+			.padding(end = 32.dp)
+			.width(420.dp)
+			.fillMaxHeight(0.78f)
+			.glassPanel()
+			.background(Abyss.Scrim)
+			.padding(vertical = 18.dp),
+	) {
+		T("Sous-titres en ligne", style = Type.Title, modifier = Modifier.padding(start = 24.dp))
+		T(
+			when {
+				fetching -> "Téléchargement par le serveur…"
+				failed -> "Recherche impossible : le serveur n'a pas de fournisseur de sous-titres (extension OpenSubtitles), ou ce compte n'a pas le droit de gérer les sous-titres."
+				results == null -> "Recherche…"
+				results!!.isEmpty() -> "Aucun résultat dans cette langue."
+				else -> "Le serveur télécharge celui que tu choisis et l'ajoute au titre."
+			},
+			style = Type.Label,
+			color = Abyss.TextDim,
+			modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 8.dp),
+		)
+		LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			item {
+				val at = searchLanguages.indexOfFirst { it.first == language }.coerceAtLeast(0)
+				TrackRow("Langue · ${searchLanguages[at].second}", selected = false, autoFocus = true) {
+					if (!fetching) language = searchLanguages[(at + 1) % searchLanguages.size].first
+				}
+			}
+			items(results.orEmpty(), key = { it.id ?: it.hashCode().toString() }) { found ->
+				val details = listOfNotNull(
+					found.providerName,
+					found.format?.uppercase(),
+					found.downloadCount?.takeIf { it > 0 }?.let { "$it téléchargements" },
+					if (found.hearingImpaired == true) "malentendants" else null,
+					if (found.forced == true) "forcés" else null,
+					if (found.machineTranslated == true || found.aiTranslated == true) "traduction automatique" else null,
+				).joinToString(" · ")
+				TrackRow(listOfNotNull(found.name, details.takeIf { it.isNotBlank() }).joinToString("\n"), selected = false, autoFocus = false) {
+					if (fetching) return@TrackRow
+					fetching = true
+					scope.launch {
+						val added = controller.fetchSubtitle(found)
+						app.epyc.jelly.data.SyncPlay.notice = if (added) "Sous-titres ajoutés" else "Ces sous-titres n'ont pas pu être ajoutés"
+						fetching = false
+						if (added) onDone()
+					}
+				}
 			}
 		}
 	}

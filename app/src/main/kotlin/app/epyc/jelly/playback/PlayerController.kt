@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -98,7 +99,25 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 			DefaultMediaSourceFactory(dataSourceFactory, extractors)
 		}
 
-		val renderers = DefaultRenderersFactory(appContext).apply {
+		// Text is rendered against a shifted clock, which is what moves subtitles earlier or later
+		val renderers = object : DefaultRenderersFactory(appContext) {
+			override fun buildTextRenderers(
+				context: Context,
+				output: androidx.media3.exoplayer.text.TextOutput,
+				outputLooper: android.os.Looper,
+				extensionRendererMode: Int,
+				out: ArrayList<androidx.media3.exoplayer.Renderer>,
+			) {
+				val built = ArrayList<androidx.media3.exoplayer.Renderer>()
+				super.buildTextRenderers(context, output, outputLooper, extensionRendererMode, built)
+				built.forEach { renderer ->
+					out += object : androidx.media3.exoplayer.ForwardingRenderer(renderer) {
+						override fun render(positionUs: Long, elapsedRealtimeUs: Long) =
+							super.render(positionUs - subtitleDelayUs, elapsedRealtimeUs)
+					}
+				}
+			}
+		}.apply {
 			setEnableDecoderFallback(true)
 			setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 		}
@@ -467,6 +486,55 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		if (kbps == qualityKbps || local != null) return
 		qualityKbps = kbps
 		reselect(audio = audioIndex, subtitle = subtitleIndex ?: -1)
+	}
+
+	/** How much later (positive) or earlier (negative) subtitles show than the file says, for this title. */
+	var subtitleDelayMs by mutableStateOf(0L)
+		private set
+
+	@Volatile
+	private var subtitleDelayUs = 0L
+
+	fun shiftSubtitles(deltaMs: Long) {
+		subtitleDelayMs = (subtitleDelayMs + deltaMs).coerceIn(-15_000L, 15_000L)
+		subtitleDelayUs = subtitleDelayMs * 1000
+	}
+
+	/** Subtitles found on the Internet by the server's providers, for [language] (three-letter code). */
+	suspend fun searchSubtitles(language: String): Result<List<org.jellyfin.sdk.model.api.RemoteSubtitleInfo>> {
+		val target = item ?: return Result.failure(IllegalStateException())
+		return runCatching { api.subtitleApi.searchRemoteSubtitles(itemId = target.id, language = language).content }
+	}
+
+	/**
+	 * Has the server fetch one of those subtitles and attach it to the title, then switches to it.
+	 * The server needs a moment to register the new file. Returns false when it never showed up.
+	 */
+	suspend fun fetchSubtitle(found: org.jellyfin.sdk.model.api.RemoteSubtitleInfo): Boolean {
+		val target = item ?: return false
+		val id = found.id ?: return false
+		val known = subtitleStreams.mapTo(HashSet()) { it.path ?: it.displayTitle }
+		val countBefore = (media?.mediaStreams?.size ?: 0)
+		if (runCatching { api.subtitleApi.downloadRemoteSubtitles(itemId = target.id, subtitleId = id) }.isFailure) return false
+		repeat(10) {
+			delay(1500)
+			val streams = runCatching {
+				api.mediaInfoApi.getPostedPlaybackInfo(
+					itemId = target.id,
+					data = PlaybackInfoDto(userId = Jelly.session.value?.userId, mediaSourceId = source?.id),
+				).content.mediaSources.firstOrNull()?.mediaStreams.orEmpty()
+			}.getOrDefault(emptyList())
+			val fresh = streams.firstOrNull { it.type == MediaStreamType.SUBTITLE && (it.path ?: it.displayTitle) !in known }
+			if (fresh != null) {
+				// A file added next to the video takes a place in the numbering: the audio track moves with it
+				val shift = streams.size - countBefore
+				val audio = audioIndex?.let { current -> if (shift > 0 && fresh.index <= current) current + shift else current }
+				val position = exo.currentPosition
+				currentUrl = null
+				return runCatching { prepare(target, position, audio, fresh.index, keepDefaults = false) }.isSuccess
+			}
+		}
+		return false
 	}
 
 	/** Playback speed, 1 being normal. Starts again at normal with every title. */
