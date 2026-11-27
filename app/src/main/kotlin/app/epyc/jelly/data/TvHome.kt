@@ -38,10 +38,18 @@ object DeepLink {
 
 	var pending by mutableStateOf<Target?>(null)
 
+	/** Set when a download notification was tapped: the app opens on the list of downloads. */
+	var openDownloads by mutableStateOf(false)
+
 	fun uri(itemId: UUID, play: Boolean): Uri = "epycjelly://item/$itemId?play=${if (play) 1 else 0}".toUri()
 
 	fun handle(intent: Intent?) {
 		val data = intent?.data ?: return
+		if (data.scheme == "epycjelly" && data.host == "downloads") {
+			openDownloads = true
+			intent.data = null
+			return
+		}
 		if (data.scheme != "epycjelly" || data.host != "item") return
 		val id = runCatching { UUID.fromString(data.lastPathSegment) }.getOrNull() ?: return
 		pending = Target(id, data.getQueryParameter("play") == "1")

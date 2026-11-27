@@ -397,7 +397,15 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							},
 							modifier = Modifier.weight(1f),
 						)
-						T(if (duration > 0) "-" + formatClock(duration - position) else "--:--", style = Type.Label)
+						// Time left, and the time on the clock when the title will be over at the current speed
+						val endsAt = if (duration > 0) {
+							val left = ((duration - position) / controller.speed).toLong()
+							android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(System.currentTimeMillis() + left))
+						} else null
+						T(
+							if (duration > 0) "-" + formatClock(duration - position) + if (LocalLayout.current.compact) "" else "  ·  fin à $endsAt" else "--:--",
+							style = Type.Label,
+						)
 					}
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 						PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })

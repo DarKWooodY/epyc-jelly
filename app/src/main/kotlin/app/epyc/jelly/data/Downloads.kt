@@ -19,7 +19,6 @@ import androidx.media3.datasource.cache.NoOpCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.offline.Download
 import androidx.media3.exoplayer.offline.DownloadManager
-import androidx.media3.exoplayer.offline.DownloadNotificationHelper
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import androidx.media3.exoplayer.scheduler.PlatformScheduler
@@ -146,13 +145,128 @@ object Downloads {
 			maxParallelDownloads = 1
 			requirements = requirements()
 			addListener(object : DownloadManager.Listener {
-				override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) = refresh()
+				override fun onDownloadChanged(manager: DownloadManager, download: Download, finalException: Exception?) {
+					refresh()
+					announce(download)
+				}
 				override fun onDownloadRemoved(manager: DownloadManager, download: Download) = refresh()
 				override fun onInitialized(manager: DownloadManager) = refresh()
 			})
 		}
 		ready = true
+		if (android.os.Build.VERSION.SDK_INT >= 26) {
+			notifications().createNotificationChannel(
+				android.app.NotificationChannel(CHANNEL, context.getString(R.string.downloads_channel), android.app.NotificationManager.IMPORTANCE_LOW)
+			)
+		}
 		refresh()
+	}
+
+	private fun notifications() = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+
+	private fun metaOf(download: Download): Meta? =
+		runCatching { json.decodeFromString(Meta.serializer(), String(download.request.data, Charsets.UTF_8)) }.getOrNull()
+
+	/** "Coven Academy — S1 · E1 — A Hex Education" */
+	private fun Meta.label(): String = listOfNotNull(item.displayTitle(), item.displaySubtitle()).joinToString(" — ")
+
+	/** Opens the app on the list of downloads. */
+	private fun openDownloads(): android.app.PendingIntent = android.app.PendingIntent.getActivity(
+		context,
+		0,
+		android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse("epycjelly://downloads")).setClass(context, app.epyc.jelly.MainActivity::class.java),
+		android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+	)
+
+	/** A notification of its own when a title is ready to watch, or when it could not be fetched. */
+	private fun announce(download: Download) {
+		val done = download.state == Download.STATE_COMPLETED
+		if (!done && download.state != Download.STATE_FAILED) return
+		val meta = metaOf(download) ?: return
+		val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
+			.setSmallIcon(if (done) R.drawable.ic_download_done_notification else R.drawable.ic_download_notification)
+			.setContentTitle(if (done) "Téléchargement terminé" else "Téléchargement interrompu")
+			.setContentText(meta.label())
+			.setSubText(if (done) "${meta.quality} · ${formatBytes(download.bytesDownloaded)}" else "Ouvre l'application pour réessayer")
+			.setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(meta.label()))
+			.setContentIntent(openDownloads())
+			.setAutoCancel(true)
+			.build()
+		runCatching { notifications().notify(download.request.id.hashCode(), notification) }
+	}
+
+	// Speed is measured between two refreshes of the progress notification
+	private var speedBytes = 0L
+	private var speedAt = 0L
+	private var speed = 0L
+	private var speedOf: String? = null
+
+	/** What is being fetched right now, with enough detail to know where it stands at a glance. */
+	private fun progressNotification(downloads: List<Download>, notMetRequirements: Int): Notification {
+		val active = downloads.firstOrNull { it.state == Download.STATE_DOWNLOADING } ?: downloads.firstOrNull()
+		val meta = active?.let(::metaOf)
+		val waiting = entries.count { !it.complete && !it.failed && !it.paused } - 1
+		val builder = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
+			.setSmallIcon(R.drawable.ic_download_notification)
+			.setContentIntent(openDownloads())
+			.setOngoing(true)
+			.setOnlyAlertOnce(true)
+			.setShowWhen(false)
+
+		if (active == null || meta == null) {
+			return builder.setContentTitle("Téléchargements").setContentText("Préparation…").setProgress(0, 0, true).build()
+		}
+		if (notMetRequirements != 0) {
+			return builder
+				.setContentTitle("Téléchargement en attente")
+				.setContentText(meta.label())
+				.setSubText(if (Settings.downloadWifiOnly) "En attente du Wi-Fi" else "En attente du réseau")
+				.build()
+		}
+
+		val now = System.currentTimeMillis()
+		val bytes = active.bytesDownloaded
+		if (speedOf != active.request.id) {
+			speedOf = active.request.id
+			speedBytes = bytes
+			speedAt = now
+			speed = 0
+		} else if (now - speedAt >= 3000) {
+			// Smoothed: a converted file arrives in bursts
+			val fresh = (bytes - speedBytes) * 1000 / (now - speedAt)
+			speed = if (speed == 0L) fresh else (speed * 2 + fresh) / 3
+			speedBytes = bytes
+			speedAt = now
+		}
+		val percent = active.percentDownloaded.coerceIn(0f, 100f)
+		val expected = if (percent > 2f) (bytes / (percent / 100f)).toLong() else meta.estimatedBytes
+		val left = (expected - bytes).coerceAtLeast(0)
+		val remaining = if (speed > 20_000 && left > 0) left / speed else -1L
+		val details = listOfNotNull(
+			"${formatBytes(bytes)} sur ${formatBytes(expected)}",
+			if (speed > 20_000) "${formatBytes(speed)}/s" else null,
+			when {
+				remaining < 0 -> null
+				remaining < 60 -> "moins d'une minute"
+				remaining < 3600 -> "reste ${remaining / 60 + 1} min"
+				else -> "reste ${remaining / 3600} h ${(remaining % 3600) / 60} min"
+			},
+		).joinToString(" · ")
+		return builder
+			.setContentTitle("${percent.toInt()} % · ${meta.item.displayTitle()}")
+			.setContentText(listOfNotNull(meta.item.displaySubtitle(), meta.quality).joinToString(" · "))
+			.setStyle(
+				androidx.core.app.NotificationCompat.BigTextStyle().bigText(
+					listOfNotNull(
+						listOfNotNull(meta.item.displaySubtitle(), meta.quality).joinToString(" · "),
+						details,
+						if (waiting > 0) "$waiting autre${if (waiting > 1) "s" else ""} en attente" else null,
+					).joinToString("\n")
+				)
+			)
+			.setSubText(if (waiting > 0) "+$waiting en attente" else null)
+			.setProgress(100, percent.toInt(), percent < 1f)
+			.build()
 	}
 
 	private fun requirements() = Requirements(if (Settings.downloadWifiOnly) Requirements.NETWORK_UNMETERED else Requirements.NETWORK)
@@ -424,15 +538,8 @@ object Downloads {
 		override fun getScheduler(): Scheduler = PlatformScheduler(this, 4202)
 
 		override fun getForegroundNotification(downloads: MutableList<Download>, notMetRequirements: Int): Notification {
-			val waiting = notMetRequirements != 0
-			return DownloadNotificationHelper(this, CHANNEL).buildProgressNotification(
-				this,
-				R.drawable.ic_download_notification,
-				null,
-				if (waiting) "En attente du Wi-Fi" else null,
-				downloads,
-				notMetRequirements,
-			)
+			init(applicationContext)
+			return progressNotification(downloads, notMetRequirements)
 		}
 	}
 }

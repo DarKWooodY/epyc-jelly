@@ -142,6 +142,15 @@ private fun SignedIn() {
 		}
 	}
 
+	// A download notification was tapped
+	val showDownloads = DeepLink.openDownloads
+	LaunchedEffect(showDownloads) {
+		if (showDownloads) {
+			DeepLink.openDownloads = false
+			if (nav.current.screen != Screen.Downloads) nav.push(Screen.Downloads)
+		}
+	}
+
 	CompositionLocalProvider(LocalNav provides nav) {
 		nav.menuItem?.let { app.epyc.jelly.ui.screens.ItemMenu(it) }
 		if (nav.syncPanel) app.epyc.jelly.ui.screens.SyncPlayPanel()
