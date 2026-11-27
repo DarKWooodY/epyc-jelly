@@ -65,6 +65,8 @@ import app.epyc.jelly.ui.components.RoundIconButton
 import app.epyc.jelly.ui.components.SectionRow
 import app.epyc.jelly.ui.components.SkeletonRow
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import kotlinx.coroutines.async
@@ -146,12 +148,14 @@ fun HomeScreen() {
 
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
 			TopBar(selected = null)
-			HeroInfo(hero, Modifier.padding(start = 48.dp, top = 2.dp).height(188.dp))
+			// On a TV the highlighted title stays put above the rows; on a phone it scrolls away with them
+			val compact = LocalLayout.current.compact
+			if (!compact) HeroInfo(hero, Modifier.padding(start = Edge, end = Edge, top = 2.dp).height(188.dp))
 
 			if (!HomeStore.loaded) {
 				SkeletonRow(Modifier.padding(top = 12.dp))
 			} else if (HomeStore.error != null) {
-				Column(Modifier.padding(48.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+				Column(Modifier.padding(Edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 					T("Impossible de charger l'accueil", style = Type.Title)
 					T(HomeStore.error.orEmpty(), color = Abyss.TextDim)
 					PillButton("Réessayer", onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
@@ -211,7 +215,7 @@ fun HomeScreen() {
 					T(
 						"Rien en cours pour le moment. Tes bibliothèques sont dans la barre du haut.",
 						color = Abyss.TextDim,
-						modifier = Modifier.padding(start = 48.dp, top = 24.dp),
+						modifier = Modifier.padding(start = Edge, top = 24.dp),
 					)
 				}
 
@@ -221,6 +225,7 @@ fun HomeScreen() {
 					verticalArrangement = Arrangement.spacedBy(10.dp),
 					modifier = Modifier.fillMaxSize(),
 				) {
+					if (compact) item { HeroInfo(hero, Modifier.padding(start = Edge, end = Edge).height(188.dp)) }
 					items(rows.size) { index -> rows[index](index) }
 				}
 			}
@@ -235,7 +240,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 	val session = Jelly.session.value
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
-		modifier = modifier.fillMaxWidth().padding(start = 36.dp, end = 48.dp, top = 14.dp, bottom = 4.dp),
+		modifier = modifier.fillMaxWidth().padding(start = Edge - 12.dp, end = Edge, top = 14.dp, bottom = 4.dp),
 	) {
 		LazyRow(
 			horizontalArrangement = Arrangement.spacedBy(8.dp),

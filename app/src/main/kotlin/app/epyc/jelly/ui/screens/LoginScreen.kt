@@ -57,6 +57,8 @@ import androidx.compose.ui.unit.sp
 import app.epyc.jelly.data.Jelly
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.LocalLayout
+import app.epyc.jelly.ui.components.Stack
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -209,15 +211,13 @@ fun LoginScreen() {
 				transitionSpec = { fadeIn(tween(300)) togetherWith fadeOut(tween(200)) },
 				label = "loginStep",
 			) { hasServer ->
-				Row(
-					horizontalArrangement = Arrangement.spacedBy(24.dp),
-					verticalAlignment = Alignment.CenterVertically,
-				) {
+				val compact = LocalLayout.current.compact
+				Stack(vertical = compact, spacing = if (compact) 16.dp else 24.dp) {
 					Column(
 						verticalArrangement = Arrangement.spacedBy(14.dp),
-						modifier = Modifier.width(430.dp).glassPanel().padding(32.dp),
+						modifier = Modifier.widthIn(max = 430.dp).fillMaxWidth().glassPanel().padding(if (compact) 20.dp else 32.dp),
 					) {
-						app.epyc.jelly.ui.components.JellyBrand(Modifier.padding(bottom = 4.dp), logoSize = 124.dp, fontSize = 40.sp)
+						app.epyc.jelly.ui.components.JellyBrand(Modifier.padding(bottom = 4.dp), logoSize = if (compact) 84.dp else 124.dp, fontSize = if (compact) 28.sp else 40.sp)
 						if (!hasServer) {
 							T("Adresse de ton serveur Jellyfin", color = Abyss.TextDim)
 							GlassTextField(

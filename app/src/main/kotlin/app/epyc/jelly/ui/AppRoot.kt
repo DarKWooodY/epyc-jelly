@@ -10,6 +10,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import android.content.pm.PackageManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import app.epyc.jelly.ui.theme.LocalLayout
+import app.epyc.jelly.ui.theme.ScreenLayout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -42,14 +48,24 @@ fun AppRoot() {
 	// One quiet look for a newer release per launch
 	LaunchedEffect(Unit) { Updater.check() }
 
-	Box(Modifier.fillMaxSize().background(Abyss.Background)) {
-		val current = session
-		if (current == null) {
-			LoginScreen()
-		} else {
-			key(current.userId, current.serverUrl) { SignedIn() }
+	val context = LocalContext.current
+	val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+
+	BoxWithConstraints(Modifier.fillMaxSize().background(Abyss.Background)) {
+		val layout = when {
+			maxWidth < 600.dp -> ScreenLayout(compact = true, edge = 16.dp, tv = isTv)
+			maxWidth < 900.dp -> ScreenLayout(compact = false, edge = 28.dp, tv = isTv)
+			else -> ScreenLayout(compact = false, edge = 48.dp, tv = isTv)
 		}
-		UpdatePrompt()
+		CompositionLocalProvider(LocalLayout provides layout) {
+			val current = session
+			if (current == null) {
+				LoginScreen()
+			} else {
+				key(current.userId, current.serverUrl) { SignedIn() }
+			}
+			UpdatePrompt()
+		}
 	}
 }
 

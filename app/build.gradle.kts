@@ -20,8 +20,8 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		// Bump both for every APK that leaves this machine: the code must grow for an update to install
-		versionCode = 9
-		versionName = "0.6.0"
+		versionCode = 10
+		versionName = "0.7.0"
 
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")

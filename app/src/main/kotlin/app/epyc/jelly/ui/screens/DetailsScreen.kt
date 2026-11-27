@@ -3,6 +3,8 @@ package app.epyc.jelly.ui.screens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,6 +83,8 @@ import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.components.ProgressLine
 import app.epyc.jelly.ui.components.SectionRow
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import kotlinx.coroutines.launch
@@ -165,7 +169,7 @@ fun DetailsScreen(id: UUID) {
 			item(key = "header") {
 				Column(
 					verticalArrangement = Arrangement.spacedBy(10.dp),
-					modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 44.dp, bottom = 18.dp).widthIn(max = 560.dp),
+					modifier = Modifier.padding(start = Edge, end = Edge, top = if (LocalLayout.current.compact) 16.dp else 44.dp, bottom = 18.dp).widthIn(max = 560.dp),
 				) {
 					val logo = Img.logo(current)
 					val title = if (current.type == BaseItemKind.EPISODE) current.seriesName ?: current.name.orEmpty() else current.name.orEmpty()
@@ -201,7 +205,11 @@ fun DetailsScreen(id: UUID) {
 						verticalAlignment = Alignment.CenterVertically,
 						// Coming back up to the buttons brings the whole header back: without this the list only
 						// scrolls far enough to show the buttons and the top of the page stays cut off
-						modifier = Modifier.padding(top = 6.dp).onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } },
+						modifier = Modifier
+							.padding(top = 6.dp)
+							.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } }
+							// Too many buttons for the width of a phone: they scroll sideways there
+							.then(if (LocalLayout.current.compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
 					) {
 						if (playTarget != null) {
 							val code = if (current.type == BaseItemKind.SERIES) playTarget.episodeCode() else null
@@ -257,7 +265,7 @@ fun DetailsScreen(id: UUID) {
 				item(key = "seasons") {
 					LazyRow(
 						horizontalArrangement = Arrangement.spacedBy(8.dp),
-						contentPadding = PaddingValues(horizontal = 48.dp, vertical = 10.dp),
+						contentPadding = PaddingValues(horizontal = Edge, vertical = 10.dp),
 					) {
 						items(seasons, key = { it.id }) { season ->
 							PillButton(
@@ -276,7 +284,7 @@ fun DetailsScreen(id: UUID) {
 						onFocused = { highlightedEpisode = episode },
 						onClick = { nav.play(episode) },
 						onLongClick = { nav.menuItem = episode },
-						modifier = Modifier.padding(horizontal = 44.dp, vertical = 5.dp),
+						modifier = Modifier.padding(horizontal = Edge - 4.dp, vertical = 5.dp),
 					)
 				}
 			}

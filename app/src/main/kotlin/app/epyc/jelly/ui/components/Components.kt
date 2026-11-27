@@ -73,6 +73,8 @@ import app.epyc.jelly.data.displaySubtitle
 import app.epyc.jelly.data.displayTitle
 import app.epyc.jelly.data.progress
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.ContentColor
 import app.epyc.jelly.ui.theme.LocalContentColor
 import app.epyc.jelly.ui.theme.T
@@ -428,10 +430,10 @@ fun <I> SectionRow(
 ) {
 	Column(modifier) {
 		ContentColor(Abyss.Text) {
-			T(title, style = Type.Section, modifier = Modifier.padding(start = 48.dp, bottom = 2.dp))
+			T(title, style = Type.Section, modifier = Modifier.padding(start = Edge, bottom = 2.dp))
 		}
 		LazyRow(
-			contentPadding = PaddingValues(horizontal = 48.dp, vertical = 12.dp),
+			contentPadding = PaddingValues(horizontal = Edge, vertical = 12.dp),
 			horizontalArrangement = Arrangement.spacedBy(16.dp),
 		) {
 			items(items.size, key = if (key != null) { index -> key(items[index]) } else null) { index ->
@@ -446,7 +448,7 @@ fun <I> SectionRow(
 fun SkeletonRow(modifier: Modifier = Modifier, landscape: Boolean = true) {
 	val transition = rememberInfiniteTransition(label = "skeleton")
 	val alpha by transition.animateFloat(0.35f, 0.9f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "skeletonAlpha")
-	Column(modifier.padding(start = 48.dp)) {
+	Column(modifier.padding(start = Edge)) {
 		Box(
 			Modifier
 				.width(160.dp)
@@ -510,5 +512,15 @@ private fun QualityBadge(text: String) {
 			.padding(horizontal = 7.dp, vertical = 2.dp)
 	) {
 		T(text.uppercase(), style = Type.Caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold), color = Abyss.Text, maxLines = 1)
+	}
+}
+
+/** Lays its children side by side on wide screens and one under the other on phones. */
+@Composable
+fun Stack(vertical: Boolean, spacing: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+	if (vertical) {
+		Column(modifier, verticalArrangement = Arrangement.spacedBy(spacing), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+	} else {
+		Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) { content() }
 	}
 }

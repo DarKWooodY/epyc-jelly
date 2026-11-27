@@ -94,3 +94,22 @@ fun T(
 		overflow = TextOverflow.Ellipsis,
 	)
 }
+
+/**
+ * How the interface adapts to the screen it runs on. Everything is derived from the width of the
+ * window, so a TV, a tablet, a phone in either orientation and a resized window all get a fitting layout.
+ */
+data class ScreenLayout(
+	/** Phone sized width: single column forms, stacked headers. */
+	val compact: Boolean,
+	/** Space kept free on the left and right of every screen. */
+	val edge: androidx.compose.ui.unit.Dp,
+	/** True on TVs: driven by a remote, never touched. */
+	val tv: Boolean,
+)
+
+val LocalLayout = compositionLocalOf { ScreenLayout(compact = false, edge = 48.dp, tv = true) }
+
+/** Horizontal page margin of the current screen. */
+val Edge: androidx.compose.ui.unit.Dp
+	@Composable get() = LocalLayout.current.edge

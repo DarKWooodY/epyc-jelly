@@ -57,6 +57,8 @@ import app.epyc.jelly.ui.components.Option
 import app.epyc.jelly.ui.components.OptionsDialog
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import kotlinx.coroutines.launch
@@ -126,6 +128,7 @@ fun ItemMenu(item: BaseItemDto) {
 fun ProfileScreen() {
 	val session = Jelly.session.value
 	var picker by remember { mutableStateOf<Picker?>(null) }
+	val compact = LocalLayout.current.compact
 	val scope = rememberCoroutineScope()
 
 	Box(Modifier.fillMaxSize()) {
@@ -135,9 +138,10 @@ fun ProfileScreen() {
 			modifier = Modifier
 				.fillMaxSize()
 				.windowInsetsPadding(WindowInsets.safeDrawing)
-				.padding(horizontal = 48.dp, vertical = 36.dp),
+				.padding(horizontal = Edge, vertical = if (compact) 12.dp else 36.dp),
 		) {
-			Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(300.dp)) {
+			// On a phone the account block moves to the top of the list instead of sitting beside it
+			if (!compact) Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(300.dp)) {
 				JellyBrand(logoSize = 104.dp, fontSize = 30.sp)
 				T(session?.userName.orEmpty(), style = Type.Display, maxLines = 1)
 				T(session?.serverName.orEmpty(), color = Abyss.TextDim, maxLines = 1)
@@ -159,6 +163,22 @@ fun ProfileScreen() {
 				contentPadding = PaddingValues(14.dp),
 				modifier = Modifier.weight(1f).fillMaxHeight().glassPanel(),
 			) {
+				if (compact) item {
+					Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+						JellyBrand(logoSize = 64.dp, fontSize = 24.sp)
+						T(session?.userName.orEmpty(), style = Type.Title, maxLines = 1)
+						T("${session?.serverName.orEmpty()} · version ${BuildConfig.VERSION_NAME}", color = Abyss.TextDim, style = Type.Label, maxLines = 1)
+						PillButton(
+							text = "Se déconnecter",
+							focusKey = "logout-compact",
+							onClick = {
+								HomeStore.clear()
+								scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
+								Jelly.logout()
+							},
+						)
+					}
+				}
 				item { SectionTitle("Lecture") }
 				item {
 					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateMbps), autoFocus = true) {

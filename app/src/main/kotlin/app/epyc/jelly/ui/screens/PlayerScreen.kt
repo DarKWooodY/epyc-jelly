@@ -21,6 +21,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -100,6 +101,8 @@ import app.epyc.jelly.ui.components.Icon
 import app.epyc.jelly.ui.components.NetImage
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
@@ -131,6 +134,26 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 	}
 	DisposableEffect(activity) {
 		onDispose { activity?.let { resetRefreshRate(it) } }
+	}
+
+	// Phones and tablets: play in landscape, full screen, without the system bars
+	val isTv = LocalLayout.current.tv
+	DisposableEffect(activity, isTv) {
+		val window = activity?.window
+		if (window != null && !isTv) {
+			activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+			androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+				systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+				hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+			}
+		}
+		onDispose {
+			if (window != null && !isTv) {
+				activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+				androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+					.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+			}
+		}
 	}
 
 	// Position is polled: ExoPlayer does not push it
@@ -229,10 +252,17 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 			}
 			.focusable()
 			.pointerInput(Unit) {
-				detectTapGestures {
-					overlayVisible = !overlayVisible
-					interaction++
-				}
+				detectTapGestures(
+					// Touch screens: double tap the left or right half to jump back or forward
+					onDoubleTap = { offset ->
+						controller.seekBy(if (offset.x < size.width / 2) -10_000 else 30_000)
+						interaction++
+					},
+					onTap = {
+						overlayVisible = !overlayVisible
+						interaction++
+					},
+				)
 			},
 	) {
 		AndroidView(
@@ -304,7 +334,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 				)
 
 				val current = controller.item
-				Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 48.dp, top = 32.dp, end = 48.dp)) {
+				Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = Edge, top = 32.dp, end = Edge)) {
 					if (current != null) {
 						val isEpisode = current.type == BaseItemKind.EPISODE
 						T(if (isEpisode) current.seriesName ?: current.name.orEmpty() else current.name.orEmpty(), style = Type.Title, maxLines = 1)
@@ -319,7 +349,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 					modifier = Modifier
 						.align(Alignment.BottomCenter)
 						.windowInsetsPadding(WindowInsets.safeDrawing)
-						.padding(start = 48.dp, end = 48.dp, bottom = 30.dp),
+						.padding(start = Edge, end = Edge, bottom = 30.dp),
 				) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 						T(formatClock(position), style = Type.Label)
@@ -328,6 +358,10 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 							buffered = buffered,
 							duration = duration,
 							onSeekBy = { controller.seekBy(it) },
+							onSeekTo = { fraction ->
+								controller.seekTo((fraction * duration).toLong())
+								interaction++
+							},
 							modifier = Modifier.weight(1f),
 						)
 						T(if (duration > 0) "-" + formatClock(duration - position) else "--:--", style = Type.Label)
@@ -368,7 +402,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 			visible = skippable != null && panel == Panel.None,
 			enter = fadeIn() + slideInVertically { it / 2 },
 			exit = fadeOut() + slideOutVertically { it / 2 },
-			modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = if (overlayVisible) 128.dp else 48.dp),
+			modifier = Modifier.align(Alignment.BottomEnd).padding(end = Edge, bottom = if (overlayVisible) 128.dp else 48.dp),
 		) {
 			PillButton(
 				text = if (skippable?.type == MediaSegmentType.RECAP) "Passer le résumé" else "Passer l'intro",
@@ -383,7 +417,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 			visible = nearEnd && skippable == null && panel == Panel.None && !overlayVisible,
 			enter = fadeIn() + slideInHorizontally { it / 3 },
 			exit = fadeOut() + slideOutHorizontally { it / 3 },
-			modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp),
+			modifier = Modifier.align(Alignment.BottomEnd).padding(end = Edge, bottom = 48.dp),
 		) {
 			if (next != null) {
 				Row(
@@ -423,7 +457,14 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 }
 
 @Composable
-private fun SeekBar(position: Long, buffered: Long, duration: Long, onSeekBy: (Long) -> Unit, modifier: Modifier = Modifier) {
+private fun SeekBar(
+	position: Long,
+	buffered: Long,
+	duration: Long,
+	onSeekBy: (Long) -> Unit,
+	onSeekTo: (Float) -> Unit,
+	modifier: Modifier = Modifier,
+) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
 	val height by animateDpAsState(if (focused) 10.dp else 5.dp, label = "seekHeight")
@@ -435,6 +476,22 @@ private fun SeekBar(position: Long, buffered: Long, duration: Long, onSeekBy: (L
 		contentAlignment = Alignment.CenterStart,
 		modifier = modifier
 			.height(26.dp)
+			// Touch: tap anywhere on the bar, or drag along it and release
+			.pointerInput(duration) {
+				if (duration > 0) detectTapGestures { offset -> onSeekTo((offset.x / size.width).coerceIn(0f, 1f)) }
+			}
+			.pointerInput(duration) {
+				if (duration > 0) {
+					var x = 0f
+					detectHorizontalDragGestures(
+						onDragStart = { x = it.x },
+						onDragEnd = { onSeekTo((x / size.width).coerceIn(0f, 1f)) },
+					) { change, amount ->
+						change.consume()
+						x += amount
+					}
+				}
+			}
 			.onKeyEvent { event ->
 				if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
 				when (event.key) {

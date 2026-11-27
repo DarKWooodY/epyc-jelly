@@ -24,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import app.epyc.jelly.data.displaySubtitle
@@ -49,6 +51,8 @@ import app.epyc.jelly.ui.LocalNav
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -68,6 +72,7 @@ fun GridScreen(source: GridSource) {
 	var genres by remember { mutableStateOf<List<String>>(emptyList()) }
 	var picker by remember { mutableStateOf<String?>(null) }
 	val library = (source as? GridSource.Library)?.view
+	val compact = LocalLayout.current.compact
 	LaunchedEffect(library?.id) { if (library != null) genres = Repo.genres(library) }
 
 	val items = remember(source, sort, filter, genre, letter) { mutableStateListOf<BaseItemDto>() }
@@ -108,9 +113,9 @@ fun GridScreen(source: GridSource) {
 			// of the title under the focus. It stays in place while the wall of posters scrolls.
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
-				modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 2.dp),
+				modifier = Modifier.fillMaxWidth().padding(start = Edge, end = Edge, top = 2.dp),
 			) {
-				T(source.title, style = Type.Display, maxLines = 1)
+				T(source.title, style = if (compact) Type.Title else Type.Display, maxLines = 1)
 				T(
 					text = when {
 						error != null -> error.orEmpty()
@@ -123,22 +128,19 @@ fun GridScreen(source: GridSource) {
 					maxLines = 1,
 					modifier = Modifier.weight(1f).padding(start = 16.dp, top = 12.dp),
 				)
-				if (library != null) {
-					Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-						PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { picker = "sort" })
-						PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { picker = "filter" })
-						if (genres.isNotEmpty()) {
-							PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { picker = "genre" })
-						}
-					}
-				}
+				if (library != null && !compact) LibraryFilters(sort, filter, genre, genres.isNotEmpty()) { picker = it }
 			}
 			Row(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
-				modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp).height(28.dp),
+				modifier = Modifier
+					.padding(start = Edge, end = Edge, top = 6.dp)
+					.height(if (compact) 46.dp else 28.dp)
+					.then(if (compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
 			) {
-				focused?.let { item ->
+				// A phone has no focus to describe: the line holds the filters instead
+				if (compact && library != null) LibraryFilters(sort, filter, genre, genres.isNotEmpty()) { picker = it }
+				else focused?.let { item ->
 					T(item.displayTitle(), style = Type.BodyStrong, maxLines = 1, modifier = Modifier.widthIn(max = 380.dp))
 					item.displaySubtitle()?.let { T(it, color = Abyss.TextDim, maxLines = 1) }
 					MediaBadgeRow(item)
@@ -148,7 +150,7 @@ fun GridScreen(source: GridSource) {
 			LazyVerticalGrid(
 				columns = GridCells.Adaptive(minSize = 118.dp),
 				state = rememberLazyGridState(),
-				contentPadding = PaddingValues(start = 48.dp, end = if (library != null) 14.dp else 48.dp, top = 10.dp, bottom = 48.dp),
+				contentPadding = PaddingValues(start = Edge, end = if (library != null) 14.dp else Edge, top = 10.dp, bottom = 48.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalArrangement = Arrangement.spacedBy(18.dp),
 				modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -227,7 +229,7 @@ fun SearchScreen() {
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
 			LazyVerticalGrid(
 				columns = GridCells.Adaptive(minSize = 118.dp),
-				contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 48.dp),
+				contentPadding = PaddingValues(start = Edge, end = Edge, top = 32.dp, bottom = 48.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalArrangement = Arrangement.spacedBy(18.dp),
 				modifier = Modifier.fillMaxSize(),
@@ -302,5 +304,20 @@ private fun LetterRail(selected: String?, onSelect: (String) -> Unit) {
 				}
 			}
 		}
+	}
+}
+
+@Composable
+private fun LibraryFilters(
+	sort: Repo.LibrarySort,
+	filter: Repo.LibraryFilter,
+	genre: String?,
+	hasGenres: Boolean,
+	onPick: (String) -> Unit,
+) {
+	Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+		PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { onPick("sort") })
+		PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { onPick("filter") })
+		if (hasGenres) PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { onPick("genre") })
 	}
 }

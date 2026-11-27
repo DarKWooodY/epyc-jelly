@@ -45,6 +45,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.LocalLayout
+import androidx.compose.foundation.layout.widthIn
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 
@@ -85,8 +87,9 @@ fun OptionsDialog(title: String, options: List<Option>, onDismiss: () -> Unit, s
 		) {
 			Column(
 				modifier = Modifier
-					.padding(end = 32.dp, top = 32.dp, bottom = 32.dp)
-					.width(360.dp)
+					.padding(horizontal = if (LocalLayout.current.compact) 12.dp else 32.dp, vertical = 32.dp)
+					.widthIn(max = 360.dp)
+					.fillMaxWidth()
 					.heightIn(max = 520.dp)
 					.graphicsLayer {
 						alpha = enter.value
