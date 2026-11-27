@@ -94,6 +94,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -122,7 +123,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStream
 import java.util.UUID
 
-private enum class Panel { None, Audio, Subtitles, Info, Quality, Speed, Chapters }
+private enum class Panel { None, Audio, Subtitles, Info, Quality, Speed, Chapters, Version }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -437,6 +438,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 								scaleNotice = following.label
 							},
 						)
+						if (controller.versions.size > 1 && !controller.syncMode) {
+							PillButton(label("Version"), icon = Icons.Rounded.VideoLibrary, onClick = { panel = Panel.Version })
+						}
 						// The group plays at one speed: no choice while watching together
 						if (!controller.syncMode) {
 							PillButton(
@@ -522,6 +526,16 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				panel = Panel.None
 				overlayVisible = false
 			}
+			else if (panel == Panel.Version) ChoicePanel(
+				title = "Version",
+				rows = controller.versions.mapIndexed { index, version ->
+					ChoiceRow(version.name?.takeIf { it.isNotBlank() } ?: "Version ${index + 1}", version.id == controller.media?.id) {
+						controller.selectVersion(version.id)
+						panel = Panel.None
+						overlayVisible = false
+					}
+				},
+			)
 			else if (panel == Panel.Speed) ChoicePanel(
 				title = "Vitesse",
 				rows = speedChoices.map { value ->

@@ -419,6 +419,23 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		reselect(audio = audioIndex, subtitle = index ?: -1)
 	}
 
+	/** The files of a title that exists in several versions (4K and 1080p, cinema and long cut…). */
+	val versions: List<MediaSourceInfo> get() = item?.mediaSources.orEmpty()
+
+	/** Plays another version of the same title from the current position. */
+	fun selectVersion(id: String?) {
+		val target = item ?: return
+		val wanted = versions.firstOrNull { it.id == id } ?: return
+		if (wanted.id == media?.id) return
+		val position = exo.currentPosition
+		source = wanted
+		scope.launch {
+			// Tracks differ from one file to the other: the usual language preferences pick them again
+			runCatching { prepare(target, position, audio = null, subtitle = null, keepDefaults = true) }
+				.onFailure { error = it.message ?: "Changement de version impossible." }
+		}
+	}
+
 	private fun reselect(audio: Int?, subtitle: Int) {
 		val target = item ?: return
 		val position = exo.currentPosition

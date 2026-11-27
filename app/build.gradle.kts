@@ -20,8 +20,8 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		// Bump both for every APK that leaves this machine: the code must grow for an update to install
-		versionCode = 20
-		versionName = "0.9.2"
+		versionCode = 21
+		versionName = "0.10.0"
 
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
@@ -54,7 +54,12 @@ android {
 
 	buildTypes {
 		release {
-			isMinifyEnabled = false
+			// Removes the code and resources nothing uses: the APK is several times smaller
+			isMinifyEnabled = true
+			isShrinkResources = true
+			// TVs, sticks and phones are ARM; x86_64 stays for the emulator, 32-bit x86 has no device left
+			ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 			signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
 		}
 	}
