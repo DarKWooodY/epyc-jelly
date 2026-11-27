@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
@@ -118,7 +119,15 @@ fun OptionsDialog(title: String, options: List<Option>, onDismiss: () -> Unit, s
 @Composable
 private fun OptionRow(option: Option, focusFirst: Boolean) {
 	val requester = remember { FocusRequester() }
-	LaunchedEffect(Unit) { if (focusFirst) runCatching { requester.requestFocus() } }
+	LaunchedEffect(Unit) {
+		if (focusFirst) {
+			// The panel's window needs a moment before it can take the focus of the remote
+			repeat(4) {
+				if (runCatching { requester.requestFocus() }.isSuccess) return@LaunchedEffect
+				delay(60)
+			}
+		}
+	}
 	Focusable(
 		onClick = option.onClick,
 		shape = RoundedCornerShape(14.dp),

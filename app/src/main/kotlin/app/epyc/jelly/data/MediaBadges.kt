@@ -33,6 +33,19 @@ private val flags = mapOf(
 	"pl" to "🇵🇱", "pol" to "🇵🇱",
 	"tr" to "🇹🇷", "tur" to "🇹🇷",
 	"hi" to "🇮🇳", "hin" to "🇮🇳",
+	"bg" to "🇧🇬", "bul" to "🇧🇬",
+	"cs" to "🇨🇿", "cze" to "🇨🇿", "ces" to "🇨🇿",
+	"fi" to "🇫🇮", "fin" to "🇫🇮",
+	"el" to "🇬🇷", "gre" to "🇬🇷", "ell" to "🇬🇷",
+	"he" to "🇮🇱", "heb" to "🇮🇱",
+	"hu" to "🇭🇺", "hun" to "🇭🇺",
+	"id" to "🇮🇩", "ind" to "🇮🇩",
+	"ro" to "🇷🇴", "rum" to "🇷🇴", "ron" to "🇷🇴",
+	"sk" to "🇸🇰", "slo" to "🇸🇰", "slk" to "🇸🇰",
+	"th" to "🇹🇭", "tha" to "🇹🇭",
+	"uk" to "🇺🇦", "ukr" to "🇺🇦",
+	"vi" to "🇻🇳", "vie" to "🇻🇳",
+	"hr" to "🇭🇷", "hrv" to "🇭🇷",
 )
 
 /** Flag for a language code, or the code itself in capitals when there is no obvious flag. */
