@@ -64,6 +64,8 @@ import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.components.RoundIconButton
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.CastConnected
 import app.epyc.jelly.ui.components.SectionRow
 import app.epyc.jelly.ui.components.SkeletonRow
 import app.epyc.jelly.ui.theme.Abyss
@@ -281,6 +283,15 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			focusKey = "tab-sync",
 		)
 		Spacer(Modifier.width(10.dp))
+		if (app.epyc.jelly.data.Cast.offered(androidx.compose.ui.platform.LocalContext.current)) {
+			RoundIconButton(
+				icon = if (app.epyc.jelly.data.Cast.connected) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
+				onClick = { nav.castPanel = true },
+				tint = if (app.epyc.jelly.data.Cast.connected) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
+				focusKey = "tab-cast",
+			)
+			Spacer(Modifier.width(10.dp))
+		}
 		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
 		Spacer(Modifier.width(10.dp))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")

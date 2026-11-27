@@ -9,5 +9,8 @@
 -keep class org.slf4j.** { *; }
 -keep class com.spiral_root.android.slf4j_timber.** { *; }
 
+# Named in the manifest for the Cast library, which creates it by name
+-keep class app.epyc.jelly.data.CastOptionsProvider { *; }
+
 # Optional parts of libraries that are not on Android
 -dontwarn **

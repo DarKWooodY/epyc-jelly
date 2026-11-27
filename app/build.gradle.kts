@@ -20,8 +20,8 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		// Bump both for every APK that leaves this machine: the code must grow for an update to install
-		versionCode = 28
-		versionName = "0.15.0"
+		versionCode = 29
+		versionName = "0.16.0"
 
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
@@ -91,6 +91,10 @@ dependencies {
 	implementation(libs.androidx.media3.ui)
 	implementation(libs.jellyfin.androidx.media3.ffmpeg.decoder)
 	implementation(libs.libass.media3)
+
+	// Casting to a Chromecast or a TV with Google Cast
+	implementation(libs.google.cast.framework)
+	implementation(libs.androidx.mediarouter)
 
 	implementation(libs.coil.compose)
 	implementation(libs.coil.network.okhttp)

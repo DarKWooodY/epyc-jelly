@@ -37,6 +37,7 @@ sealed interface Screen {
 	data object QuickConnect : Screen
 	data object Activity : Screen
 	data object Downloads : Screen
+	data object CastRemote : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
@@ -107,10 +108,17 @@ class Navigator {
 		// In a group the title is proposed to everyone: the server then opens it on every member
 		if (SyncPlay.active) {
 			SyncPlay.requestPlay(item.id, if (fromStart) 0L else item.userData?.playbackPositionTicks ?: 0L)
+		} else if (app.epyc.jelly.data.Cast.connected) {
+			// Connected to a TV: the title plays there and this device shows the remote
+			app.epyc.jelly.data.Cast.play(app.epyc.jelly.data.Jelly.appContext, item, fromStart)
+			if (current.screen != Screen.CastRemote) push(Screen.CastRemote)
 		} else {
 			push(Screen.Player(item.id, fromStart))
 		}
 	}
+
+	/** True while the "cast to a TV" panel is open. */
+	var castPanel by mutableStateOf(false)
 
 	/** What the download dialog is asking about, if it is open. */
 	var downloadTarget by mutableStateOf<DownloadTarget?>(null)

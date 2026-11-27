@@ -155,6 +155,7 @@ private fun SignedIn() {
 		nav.menuItem?.let { app.epyc.jelly.ui.screens.ItemMenu(it) }
 		if (nav.syncPanel) app.epyc.jelly.ui.screens.SyncPlayPanel()
 		nav.downloadTarget?.let { app.epyc.jelly.ui.screens.DownloadDialog(it) }
+		if (nav.castPanel) app.epyc.jelly.ui.screens.CastPanel()
 		AnimatedContent(
 			targetState = nav.current,
 			contentKey = { it.id },
@@ -173,6 +174,7 @@ private fun SignedIn() {
 						Screen.QuickConnect -> app.epyc.jelly.ui.screens.QuickConnectScreen()
 						Screen.Activity -> app.epyc.jelly.ui.screens.ActivityScreen()
 						Screen.Downloads -> app.epyc.jelly.ui.screens.DownloadsScreen()
+						Screen.CastRemote -> app.epyc.jelly.ui.screens.CastRemoteScreen()
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
 						is Screen.Player -> PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)

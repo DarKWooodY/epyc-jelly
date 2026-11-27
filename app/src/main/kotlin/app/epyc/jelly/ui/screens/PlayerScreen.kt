@@ -803,7 +803,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 					if (found.forced == true) "forcés" else null,
 					if (found.machineTranslated == true || found.aiTranslated == true) "traduction automatique" else null,
 				).joinToString(" · ")
-				TrackRow(listOfNotNull(found.name, details.takeIf { it.isNotBlank() }).joinToString("\n"), selected = false, autoFocus = false) {
+				TrackRow(listOfNotNull(details.takeIf { it.isNotBlank() }, found.name).joinToString("\n"), selected = false, autoFocus = false) {
 					if (fetching) return@TrackRow
 					fetching = true
 					scope.launch {

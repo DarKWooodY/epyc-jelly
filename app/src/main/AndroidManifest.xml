@@ -42,6 +42,11 @@
 			</intent-filter>
 		</activity>
 
+		<!-- Casting to a Chromecast or a TV: which receiver the Cast library uses -->
+		<meta-data
+			android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+			android:value="app.epyc.jelly.data.CastOptionsProvider" />
+
 		<service
 			android:name=".data.Downloads$Service"
 			android:exported="false"

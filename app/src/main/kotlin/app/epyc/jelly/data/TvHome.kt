@@ -50,6 +50,12 @@ object DeepLink {
 			intent.data = null
 			return
 		}
+		if (data.scheme == "epycjelly" && data.host == "cast") {
+			// Test hook: shows the Cast button where it is normally hidden
+			Cast.forced = true
+			intent.data = null
+			return
+		}
 		if (data.scheme != "epycjelly" || data.host != "item") return
 		val id = runCatching { UUID.fromString(data.lastPathSegment) }.getOrNull() ?: return
 		pending = Target(id, data.getQueryParameter("play") == "1")
