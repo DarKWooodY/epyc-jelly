@@ -1,6 +1,14 @@
 package app.epyc.jelly.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ExitToApp
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.OptionsDialog
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -81,6 +89,25 @@ private fun SignedIn() {
 	}
 
 	BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
+
+	// On a TV, Back on the home screen asks before leaving: a stray press no longer drops to the launcher
+	var confirmExit by remember { mutableStateOf(false) }
+	val activity = LocalActivity.current
+	BackHandler(enabled = LocalLayout.current.tv && nav.stack.size <= 1 && !confirmExit) { confirmExit = true }
+	if (confirmExit) {
+		OptionsDialog(
+			title = "Quitter EPYC Jelly ?",
+			subtitle = "Tu reviendras à l'accueil de la TV",
+			options = listOf(
+				Option("Rester", Icons.Rounded.Home) { confirmExit = false },
+				Option("Quitter", Icons.AutoMirrored.Rounded.ExitToApp) {
+					confirmExit = false
+					activity?.finish()
+				},
+			),
+			onDismiss = { confirmExit = false },
+		)
+	}
 
 	// A title started by the SyncPlay group: open the player on it, replacing one already open
 	val groupPlay = SyncPlay.pending
