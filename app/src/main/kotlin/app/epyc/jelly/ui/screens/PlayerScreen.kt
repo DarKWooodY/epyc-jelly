@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +93,11 @@ import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.compose.material.icons.rounded.AspectRatio
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import app.epyc.jelly.data.Img
 import app.epyc.jelly.data.Settings
 import app.epyc.jelly.data.episodeCode
@@ -115,7 +122,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStream
 import java.util.UUID
 
-private enum class Panel { None, Audio, Subtitles, Info, Quality }
+private enum class Panel { None, Audio, Subtitles, Info, Quality, Speed, Chapters }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -373,6 +380,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							position = position,
 							buffered = buffered,
 							duration = duration,
+							marks = controller.chapters.map { it.second },
 							onSeekBy = { controller.seekBy(it) },
 							onSeekTo = { fraction ->
 								controller.seekTo((fraction * duration).toLong())
@@ -426,6 +434,18 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 								scaleNotice = following.label
 							},
 						)
+						// The group plays at one speed: no choice while watching together
+						if (!controller.syncMode) {
+							PillButton(
+								text = if (controller.speed != 1f) speedLabel(controller.speed) else "",
+								icon = Icons.Rounded.Speed,
+								prominent = controller.speed != 1f,
+								onClick = { panel = Panel.Speed },
+							)
+						}
+						if (controller.chapters.any { it.second > 0 }) {
+							PillButton("", icon = Icons.Rounded.Bookmarks, onClick = { panel = Panel.Chapters })
+						}
 						if (next != null) {
 							PillButton(label("Suivant"), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
 						}
@@ -487,7 +507,10 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			visible = panel != Panel.None,
 			enter = fadeIn() + slideInHorizontally { it / 2 },
 			exit = fadeOut() + slideOutHorizontally { it / 2 },
-			modifier = Modifier.align(Alignment.CenterEnd),
+			modifier = Modifier.align(Alignment.CenterEnd)
+				// The arrows stay inside the open panel instead of sliding to the buttons behind it
+				.focusProperties { onExit = { cancelFocusChange() } }
+				.focusGroup(),
 		) {
 			val audio = panel == Panel.Audio
 			if (panel == Panel.Info) PlaybackInfoPanel(controller)
@@ -495,6 +518,30 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				controller.selectQuality(kbps)
 				panel = Panel.None
 				overlayVisible = false
+			}
+			else if (panel == Panel.Speed) ChoicePanel(
+				title = "Vitesse",
+				rows = speedChoices.map { value ->
+					ChoiceRow(speedLabel(value), value == controller.speed) {
+						controller.selectSpeed(value)
+						panel = Panel.None
+						overlayVisible = false
+					}
+				},
+			)
+			else if (panel == Panel.Chapters) {
+				val chapters = controller.chapters
+				val currentChapter = chapters.indexOfLast { it.second <= position + 500 }
+				ChoicePanel(
+					title = "Chapitres",
+					rows = chapters.mapIndexed { index, (name, start) ->
+						ChoiceRow(formatClock(start) + "  ·  " + name, index == currentChapter) {
+							controller.seekTo(start)
+							panel = Panel.None
+							interaction++
+						}
+					},
+				)
 			}
 			else TrackPanel(
 				title = if (audio) "Audio" else "Sous-titres",
@@ -516,6 +563,7 @@ private fun SeekBar(
 	position: Long,
 	buffered: Long,
 	duration: Long,
+	marks: List<Long>,
 	onSeekBy: (Long) -> Unit,
 	onSeekTo: (Float) -> Unit,
 	modifier: Modifier = Modifier,
@@ -557,7 +605,19 @@ private fun SeekBar(
 			}
 			.focusable(interactionSource = interaction),
 	) {
-		Box(Modifier.fillMaxWidth().height(height).clip(Abyss.PillShape).background(Abyss.ProgressTrack)) {
+		Box(
+			Modifier.fillMaxWidth().height(height).clip(Abyss.PillShape).background(Abyss.ProgressTrack)
+				// A thin gap at the start of every chapter
+				.drawWithContent {
+					drawContent()
+					if (duration > 0) marks.forEach { start ->
+						if (start in 1 until duration) {
+							val x = size.width * start / duration
+							drawRect(Color(0xCC000000), Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), size.height))
+						}
+					}
+				}
+		) {
 			Box(Modifier.fillMaxHeight().fillMaxWidth(loaded).background(Color(0x40FFFFFF)))
 			Box(Modifier.fillMaxHeight().fillMaxWidth(played).clip(Abyss.PillShape).background(fill))
 		}
@@ -599,6 +659,36 @@ private fun TrackPanel(
 					selected = stream.index == selected,
 					autoFocus = stream.index == selected || (!allowNone && selected == null && stream == streams.first()),
 				) { onSelect(stream.index) }
+			}
+		}
+	}
+}
+
+private val speedChoices = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+
+private fun speedLabel(value: Float) = if (value == 1f) "Normale" else "× " + value.toString().removeSuffix(".0").replace('.', ',')
+
+private class ChoiceRow(val label: String, val selected: Boolean, val onClick: () -> Unit)
+
+/** A list of choices on the side of the player; the current one is focused when it opens. */
+@Composable
+private fun ChoicePanel(title: String, rows: List<ChoiceRow>) {
+	val start = remember { rows.indexOfFirst { it.selected }.coerceAtLeast(0) }
+	val state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
+	Column(
+		modifier = Modifier
+			.padding(end = 32.dp)
+			.width(340.dp)
+			.fillMaxHeight(0.78f)
+			.glassPanel()
+			.background(Abyss.Scrim)
+			.padding(vertical = 18.dp),
+	) {
+		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
+		LazyColumn(state = state, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			items(rows.size) { index ->
+				val row = rows[index]
+				TrackRow(row.label, row.selected, autoFocus = index == start, onClick = row.onClick)
 			}
 		}
 	}

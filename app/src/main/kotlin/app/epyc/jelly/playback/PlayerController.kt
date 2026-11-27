@@ -394,6 +394,21 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		reselect(audio = audioIndex, subtitle = subtitleIndex ?: -1)
 	}
 
+	/** Playback speed, 1 being normal. Starts again at normal with every title. */
+	var speed by mutableStateOf(1f)
+		private set
+
+	fun selectSpeed(value: Float) {
+		speed = value
+		exo.setPlaybackSpeed(value)
+	}
+
+	/** Chapters of the title, in milliseconds from its start. */
+	val chapters: List<Pair<String, Long>>
+		get() = item?.chapters.orEmpty().mapIndexed { index, chapter ->
+			(chapter.name?.takeIf { it.isNotBlank() } ?: "Chapitre ${index + 1}") to chapter.startPositionTicks.ticksToMs
+		}
+
 	fun selectAudio(index: Int) {
 		Settings.learnAudio(audioStreams.firstOrNull { it.index == index })
 		reselect(audio = index, subtitle = subtitleIndex ?: -1)

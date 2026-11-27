@@ -98,7 +98,9 @@ fun ItemMenu(item: BaseItemDto) {
 			close()
 			nav.open(item)
 		})
-		if (item.type == BaseItemKind.EPISODE && seriesId != null) add(Option("Aller à la série", Icons.Rounded.Tv) {
+		// Pointless when the menu was opened from the page of that very series
+		val onSeriesPage = (nav.current.screen as? Screen.Details)?.id == seriesId
+		if (item.type == BaseItemKind.EPISODE && seriesId != null && !onSeriesPage) add(Option("Aller à la série", Icons.Rounded.Tv) {
 			close()
 			nav.push(Screen.Details(seriesId))
 		})
