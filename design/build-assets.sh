@@ -20,7 +20,9 @@ shot() { # svg width height output
     --default-background-color=00000000 --force-device-scale-factor=1 --window-size="$2,$3" \
     --screenshot="$(cygpath -m "$4")" "file:///${WIN_HERE// /%20}/$1" >/dev/null 2>&1
 }
-mkdir -p "$RES/drawable-xhdpi" "$RES/mipmap-xxxhdpi" "$RES/drawable-nodpi"
+mkdir -p "$RES/drawable-xxxhdpi" "$RES/drawable-xhdpi" "$RES/mipmap-xxxhdpi" "$RES/drawable-nodpi"
 shot tv_banner.svg 640 360 "$RES/drawable-xhdpi/tv_banner.png"
+# Same banner at twice the density, for launchers drawn in 4K
+"$CHROME" --headless=new --disable-gpu --hide-scrollbars --allow-file-access-from-files --default-background-color=00000000 --force-device-scale-factor=2 --window-size=640,360 --screenshot="$(cygpath -m "$RES/drawable-xxxhdpi/tv_banner.png")" "file:///${WIN_HERE// /%20}/tv_banner.svg" >/dev/null 2>&1
 shot icon_foreground.svg 432 432 "$RES/mipmap-xxxhdpi/ic_launcher_foreground.png"
 echo "assets rebuilt"
