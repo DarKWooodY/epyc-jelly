@@ -101,6 +101,9 @@ object Settings {
 	/** Downloads wait for an unmetered network (Wi-Fi) unless the viewer allows mobile data. */
 	var downloadWifiOnly by mutableStateOf(true)
 		private set
+	/** A watched downloaded episode is removed and the next one of the show downloaded instead. */
+	var smartDownloads by mutableStateOf(false)
+		private set
 	/** Quality picked for the last download, offered first the next time. */
 	var downloadQuality by mutableStateOf("720p")
 		private set
@@ -126,6 +129,7 @@ object Settings {
 		videoScale = prefs.getString("video_scale", "fit") ?: "fit"
 		rememberTracks = prefs.getBoolean("remember_tracks", true)
 		downloadWifiOnly = prefs.getBoolean("download_wifi_only", true)
+		smartDownloads = prefs.getBoolean("smart_downloads", false)
 		downloadQuality = prefs.getString("download_quality", "720p") ?: "720p"
 	}
 
@@ -139,6 +143,7 @@ object Settings {
 	fun saveSubtitleBackground(value: String) { subtitleBackground = value; prefs.edit().putString("subtitle_background", value).apply(); backupSoon() }
 	fun saveMatchFrameRate(value: Boolean) { matchFrameRate = value; prefs.edit().putBoolean("match_frame_rate", value).apply(); backupSoon() }
 	fun saveRememberTracks(value: Boolean) { rememberTracks = value; prefs.edit().putBoolean("remember_tracks", value).apply(); backupSoon() }
+	fun saveSmartDownloads(value: Boolean) { smartDownloads = value; prefs.edit().putBoolean("smart_downloads", value).apply(); backupSoon() }
 	fun saveDownloadWifiOnly(value: Boolean) { downloadWifiOnly = value; prefs.edit().putBoolean("download_wifi_only", value).apply(); backupSoon() }
 	fun saveDownloadQuality(value: String) { downloadQuality = value; prefs.edit().putString("download_quality", value).apply(); backupSoon() }
 	fun saveVideoScale(value: String) { videoScale = value; prefs.edit().putString("video_scale", value).apply(); backupSoon() }
@@ -227,7 +232,7 @@ object Settings {
 					when (key) {
 						"max_bitrate_kbps" -> text.toIntOrNull()?.let { putInt(key, it) }
 						"subtitle_size" -> text.toFloatOrNull()?.let { putFloat(key, it) }
-						"auto_play_next", "auto_skip_intro", "match_frame_rate", "remember_tracks", "download_wifi_only" -> putBoolean(key, text == "true")
+						"auto_play_next", "auto_skip_intro", "match_frame_rate", "remember_tracks", "download_wifi_only", "smart_downloads" -> putBoolean(key, text == "true")
 						"audio_language", "subtitle_language", "ambient", "subtitle_background", "video_scale", "download_quality" -> putString(key, text)
 					}
 				}

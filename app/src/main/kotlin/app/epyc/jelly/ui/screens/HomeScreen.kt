@@ -117,6 +117,8 @@ object HomeStore {
 					.forEach { (id, items) -> latest[id] = items }
 			}
 			error = null
+			// The server answers: tell it what was watched from the device while it was out of reach
+			app.epyc.jelly.data.Downloads.report()
 			// Mirror what the viewer is watching on the home screen of the TV
 			app.epyc.jelly.data.TvHome.publish(Jelly.appContext, continueWatching, nextUp, views.flatMap { latest[it.id].orEmpty() })
 		} catch (err: Exception) {

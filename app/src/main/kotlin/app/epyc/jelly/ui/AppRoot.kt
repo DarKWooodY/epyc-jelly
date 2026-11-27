@@ -58,7 +58,10 @@ fun AppRoot() {
 	// A quiet look for a newer release at launch and every time the app comes back to the screen
 	val updateScope = androidx.compose.runtime.rememberCoroutineScope()
 	androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-		updateScope.launch { Updater.checkIfStale() }
+		updateScope.launch {
+			Updater.continueAfterPermission(Jelly.appContext)
+			Updater.checkIfStale()
+		}
 	}
 
 	val context = LocalContext.current

@@ -35,6 +35,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -342,6 +344,75 @@ object Downloads {
 	fun savedPosition(itemId: UUID): Long? = positions().getLong(itemId.toString(), -1L).takeIf { it >= 0 }
 
 	fun savePosition(itemId: UUID, positionMs: Long) = positions().edit().putLong(itemId.toString(), positionMs).apply()
+
+	// region What was watched from the device, to tell the server
+	//
+	// A downloaded title can be watched with no connection at all. Where the viewer stopped is noted
+	// here and handed to the server the next time it answers, so "continue watching" and the watched
+	// marks stay right on every device.
+
+	private fun pending() = context.getSharedPreferences("download_reports", Context.MODE_PRIVATE)
+	private var reporting = false
+
+	/** Notes where a downloaded title was left; [finished] when it was watched to the end. */
+	fun noteWatched(itemId: UUID, positionMs: Long, finished: Boolean) {
+		pending().edit().putString(itemId.toString(), "${if (finished) 1 else 0}:$positionMs").apply()
+		scope.launch { report() }
+	}
+
+	/** Sends the notes to the server. Does nothing when there is none; keeps them when it is out of reach. */
+	suspend fun report() {
+		if (!ready || reporting || Jelly.session.value == null) return
+		val notes = pending().all
+		if (notes.isEmpty()) return
+		reporting = true
+		try {
+			for ((key, value) in notes) {
+				val id = runCatching { UUID.fromString(key) }.getOrNull()
+				val parts = (value as? String)?.split(':')
+				if (id == null || parts?.size != 2) {
+					pending().edit().remove(key).apply()
+					continue
+				}
+				val finished = parts[0] == "1"
+				val positionMs = parts[1].toLongOrNull() ?: 0L
+				val sent = withContext(Dispatchers.IO) {
+					runCatching {
+						if (finished) Repo.setPlayed(id, true)
+						else Jelly.api.playStateApi.reportPlaybackStopped(
+							org.jellyfin.sdk.model.api.PlaybackStopInfo(itemId = id, positionTicks = positionMs.msToTicks, failed = false)
+						)
+					}.isSuccess
+				}
+				// Out of reach: everything stays for the next time
+				if (!sent) return
+				android.util.Log.i("EpycJelly", "told the server about a title watched from the device (finished=$finished, at ${positionMs / 1000}s)")
+				pending().edit().remove(key).apply()
+				if (finished && Settings.smartDownloads) runCatching { rotate(id) }
+			}
+		} finally {
+			reporting = false
+		}
+	}
+
+	/** Smart downloads: a watched episode leaves the device and the next one of the show takes its place. */
+	private suspend fun rotate(watchedId: UUID) {
+		val watched = find(watchedId) ?: return
+		val episode = watched.meta.item
+		val series = episode.seriesId ?: return
+		if (episode.type != BaseItemKind.EPISODE) return
+		val following = withContext(Dispatchers.IO) {
+			Jelly.api.tvShowsApi.getEpisodes(seriesId = series, startItemId = episode.id, limit = 6).content.items
+		}.filter { it.id != episode.id }
+		val quality = qualities.firstOrNull { watched.meta.quality.startsWith(it.label) } ?: qualities.first()
+		following.firstOrNull { find(it.id) == null }?.let { next ->
+			// Queued only when nothing ahead is already waiting on the device
+			if (following.none { find(it.id) != null }) enqueue(listOf(next), quality)
+		}
+		remove(watched)
+	}
+
+	// endregion
 
 	/** Keeps downloads going while the app is in the background, with their progress in the notifications. */
 	class Service : DownloadService(4201, 1000L, CHANNEL, R.string.downloads_channel, 0) {

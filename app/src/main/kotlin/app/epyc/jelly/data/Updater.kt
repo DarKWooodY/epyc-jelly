@@ -110,6 +110,16 @@ object Updater {
 		}
 	}
 
+	private var awaitingPermission: Release? = null
+
+	/** Back in the app after the trip to the settings: installs the release that was waiting for the permission. */
+	suspend fun continueAfterPermission(context: Context) {
+		val release = awaitingPermission ?: return
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) return
+		awaitingPermission = null
+		install(context, release)
+	}
+
 	/** Compares dotted versions number by number: 0.10.0 is newer than 0.9.2. */
 	fun isNewer(candidate: String, installed: String): Boolean {
 		fun parts(version: String) = version.split('.', '-').map { it.toIntOrNull() ?: 0 }
@@ -133,8 +143,10 @@ object Updater {
 						.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 				)
 			}.isSuccess
+			// Remembered: the installation goes on by itself once the viewer comes back from the settings
+			if (opened) awaitingPermission = release
 			state = State.Failed(
-				if (opened) "Autorise EPYC Jelly à installer des applications, puis relance la mise à jour."
+				if (opened) "Autorise EPYC Jelly à installer des applications : la mise à jour continuera toute seule au retour."
 				else "Autorise d'abord EPYC Jelly dans les réglages de l'appareil : Applications inconnues (sur Fire TV : Ma Fire TV → Options pour les développeurs → Installer des applications inconnues)."
 			)
 			return

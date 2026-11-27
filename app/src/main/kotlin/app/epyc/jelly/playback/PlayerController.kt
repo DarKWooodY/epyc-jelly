@@ -239,6 +239,10 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 
 	private var local: app.epyc.jelly.data.Downloads.Entry? = null
 
+	/** Quality a downloaded title was fetched at, null when playing from the server. */
+	val downloadQuality: String? get() = local?.meta?.quality
+	val downloadConverted: Boolean get() = local?.meta?.converted == true
+
 	/** True when the title plays from the device: no quality or version to choose. */
 	var offline by mutableStateOf(false)
 		private set
@@ -549,6 +553,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 
 	override fun applyPause(positionMs: Long) {
 		syncJob?.cancel()
+		exo.setPlaybackSpeed(1f)
 		exo.playWhenReady = false
 		if (kotlin.math.abs(exo.currentPosition - positionMs) > 400) exo.seekTo(positionMs)
 	}
@@ -566,6 +571,28 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				exo.seekTo(positionMs - wait)
 			}
 			exo.playWhenReady = true
+		}
+	}
+
+	/**
+	 * Small corrections while the group plays: a device that drifted a little speeds up or slows down
+	 * by a few percent until it is back in step, one that is far off jumps to the right place.
+	 */
+	private var lastDriftJump = 0L
+
+	override fun correctDrift(driftMs: Long) {
+		if (!exo.isPlaying) return
+		val off = kotlin.math.abs(driftMs)
+		when {
+			// A jump is rare on purpose: a device too slow to keep up would otherwise skip forward again and again
+			off > 2500 && System.currentTimeMillis() - lastDriftJump > 45_000 -> {
+				lastDriftJump = System.currentTimeMillis()
+				syncQuietUntil = System.currentTimeMillis() + 3000
+				exo.setPlaybackSpeed(1f)
+				exo.seekTo(exo.currentPosition - driftMs)
+			}
+			off > 120 -> exo.setPlaybackSpeed(if (driftMs > 0) 0.95f else 1.05f)
+			off < 40 -> exo.setPlaybackSpeed(1f)
 		}
 	}
 
@@ -653,7 +680,9 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		if (current != null && local != null) {
 			val position = exo.currentPosition
 			val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
-			app.epyc.jelly.data.Downloads.savePosition(current.id, if (position > duration - 60_000) 0L else position)
+			val finished = ended || position > duration - 60_000
+			app.epyc.jelly.data.Downloads.savePosition(current.id, if (finished) 0L else position)
+			app.epyc.jelly.data.Downloads.noteWatched(current.id, position, finished)
 		}
 		val info = if (current != null && startReported) PlaybackStopInfo(
 			itemId = current.id,

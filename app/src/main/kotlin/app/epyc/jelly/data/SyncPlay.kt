@@ -50,6 +50,9 @@ interface SyncTarget {
 	fun applyUnpause(positionMs: Long, atLocalMs: Long)
 	fun applySeek(positionMs: Long)
 	fun applyStop()
+
+	/** [driftMs] is how far ahead of the group this player is (negative when it is late). */
+	fun correctDrift(driftMs: Long)
 }
 
 /**
@@ -79,6 +82,10 @@ object SyncPlay {
 	private var playlistItemId: UUID = UUID(0, 0)
 	private var target: SyncTarget? = null
 	private var heldCommand: SendCommand? = null
+
+	/** Where the group is while it plays: a position and the local time it was reached. */
+	private var reference: Pair<Long, Long>? = null
+	private var driftJob: Job? = null
 
 	/** Server clock minus local clock, in milliseconds. */
 	private var offsetMs = 0L
@@ -230,10 +237,42 @@ object SyncPlay {
 		}
 		val positionMs = (command.positionTicks ?: 0L).ticksToMs
 		when (command.command) {
-			SendCommandType.UNPAUSE -> player.applyUnpause(positionMs, command.`when`.toMs() - offsetMs)
-			SendCommandType.PAUSE -> player.applyPause(positionMs)
-			SendCommandType.SEEK -> player.applySeek(positionMs)
-			SendCommandType.STOP -> player.applyStop()
+			SendCommandType.UNPAUSE -> {
+				val atLocalMs = command.`when`.toMs() - offsetMs
+				player.applyUnpause(positionMs, atLocalMs)
+				reference = positionMs to atLocalMs
+				watchDrift()
+			}
+			SendCommandType.PAUSE -> {
+				reference = null
+				player.applyPause(positionMs)
+			}
+			SendCommandType.SEEK -> {
+				reference = null
+				player.applySeek(positionMs)
+			}
+			SendCommandType.STOP -> {
+				reference = null
+				player.applyStop()
+			}
+		}
+	}
+
+	/** While the group plays, compares this player with where the group should be every few seconds. */
+	private fun watchDrift() {
+		if (driftJob?.isActive == true) return
+		driftJob = scope.launch {
+			while (true) {
+				delay(3000)
+				val player = target ?: break
+				val (positionMs, atLocalMs) = reference ?: break
+				val now = System.currentTimeMillis()
+				// The start is still ahead, or was a moment ago: the player is settling
+				if (now < atLocalMs + 4000) continue
+				val drift = player.positionMs() - (positionMs + (now - atLocalMs))
+				if (kotlin.math.abs(drift) > 120) log("drift ${drift}ms")
+				player.correctDrift(drift)
+			}
 		}
 	}
 
@@ -249,7 +288,10 @@ object SyncPlay {
 	}
 
 	fun detach(player: SyncTarget) {
-		if (target === player) target = null
+		if (target === player) {
+			target = null
+			reference = null
+		}
 	}
 
 	/** Asks the group to start a title: every member, this device included, then receives it. */

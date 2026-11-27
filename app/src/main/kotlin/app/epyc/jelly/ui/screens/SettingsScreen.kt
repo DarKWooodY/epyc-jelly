@@ -228,6 +228,11 @@ fun ProfileScreen() {
 						app.epyc.jelly.data.Downloads.applyNetworkSetting()
 					}
 				}
+				item {
+					SettingRow("Téléchargements intelligents", "Un épisode vu est retiré de l'appareil et le suivant est téléchargé", if (Settings.smartDownloads) "Oui" else "Non") {
+						Settings.saveSmartDownloads(!Settings.smartDownloads)
+					}
+				}
 				item { SectionTitle("Lecture") }
 				item {
 					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps)) {

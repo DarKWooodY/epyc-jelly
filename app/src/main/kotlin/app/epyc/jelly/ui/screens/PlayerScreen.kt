@@ -666,7 +666,32 @@ private fun TrackPanel(
 			.padding(vertical = 18.dp),
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
-		LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		// With many languages the current one can be far down: the list opens on it so it can take the focus
+		val lead = if (allowNone) 5 else 0
+		val current = streams.indexOfFirst { it.index == selected }
+		val listState = androidx.compose.foundation.lazy.rememberLazyListState(
+			initialFirstVisibleItemIndex = if (current > 2) lead + current - 2 else 0,
+		)
+		LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			// Look of the subtitles, changed on the spot: the picture behind shows the result
+			if (allowNone) {
+				item { T("APPARENCE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)) }
+				item {
+					val sizes = Settings.subtitleSizeChoices
+					val at = sizes.indexOfFirst { it.value == Settings.subtitleSize }.coerceAtLeast(0)
+					TrackRow("Taille · ${sizes[at].label}", selected = false, autoFocus = false) {
+						Settings.saveSubtitleSize(sizes[(at + 1) % sizes.size].value)
+					}
+				}
+				item {
+					val backgrounds = Settings.subtitleBackgroundChoices
+					val at = backgrounds.indexOfFirst { it.value == Settings.subtitleBackground }.coerceAtLeast(0)
+					TrackRow("Fond · ${backgrounds[at].label}", selected = false, autoFocus = false) {
+						Settings.saveSubtitleBackground(backgrounds[(at + 1) % backgrounds.size].value)
+					}
+				}
+				item { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
+			}
 			if (allowNone) item {
 				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
 			}
@@ -793,8 +818,22 @@ private fun PlaybackInfoPanel(controller: PlayerController) {
 			.background(Abyss.Scrim)
 			.padding(24.dp),
 	) {
-		T(if (transcode == null) "Lecture directe" else "Conversion par le serveur", style = Type.Title)
-		if (transcode == null) {
+		val downloaded = controller.downloadQuality
+		T(
+			when {
+				downloaded != null -> "Lu depuis l'appareil"
+				transcode == null -> "Lecture directe"
+				else -> "Conversion par le serveur"
+			},
+			style = Type.Title,
+		)
+		if (downloaded != null) {
+			T(
+				if (controller.downloadConverted) "Téléchargé en $downloaded : le serveur l'a converti à cette qualité. Les détails ci-dessous décrivent le fichier d'origine."
+				else "Téléchargé en qualité originale : le fichier est lu tel quel, sans connexion.",
+				color = Abyss.TextDim,
+			)
+		} else if (transcode == null) {
 			T("Le fichier est lu tel quel, sans perte de qualité.", color = Abyss.TextDim)
 		} else {
 			T(
