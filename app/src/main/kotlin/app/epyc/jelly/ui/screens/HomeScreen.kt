@@ -31,6 +31,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -95,6 +96,8 @@ object HomeStore {
 	private val latestTypes = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS, null)
 
 	suspend fun refresh() {
+		// The live connection with the server is opened early, so a group can be used right away
+		app.epyc.jelly.data.SyncPlay.listen()
 		try {
 			coroutineScope {
 				val viewsJob = async { Repo.views() }
@@ -262,6 +265,14 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			}
 		}
 		Spacer(Modifier.width(12.dp))
+		// Watch together: tinted while this device is in a group
+		RoundIconButton(
+			icon = Icons.Rounded.Groups,
+			onClick = { nav.syncPanel = true },
+			tint = if (app.epyc.jelly.data.SyncPlay.active) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
+			focusKey = "tab-sync",
+		)
+		Spacer(Modifier.width(10.dp))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
 		Spacer(Modifier.width(10.dp))
 		PillButton(

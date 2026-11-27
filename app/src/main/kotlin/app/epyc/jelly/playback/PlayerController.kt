@@ -23,6 +23,8 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import app.epyc.jelly.data.Jelly
 import app.epyc.jelly.data.Repo
 import app.epyc.jelly.data.Settings
+import app.epyc.jelly.data.SyncPlay
+import app.epyc.jelly.data.SyncTarget
 import app.epyc.jelly.data.TranscodeInfo
 import app.epyc.jelly.data.parseTranscodeInfo
 import app.epyc.jelly.data.msToTicks
@@ -66,7 +68,7 @@ import java.util.UUID
  * handles audio / subtitle selection and reports progress so "continue watching" stays accurate.
  */
 @OptIn(UnstableApi::class)
-class PlayerController(context: Context, private val scope: CoroutineScope) {
+class PlayerController(context: Context, private val scope: CoroutineScope) : SyncTarget {
 	private val appContext = context.applicationContext
 	private val api get() = Jelly.api
 
@@ -165,6 +167,13 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 	private var startReported = false
 	private var progressJob: Job? = null
 
+	/** True when a SyncPlay group drives this playback: the controls then ask the group instead of acting. */
+	var syncMode by mutableStateOf(false)
+		private set
+	private var syncJob: Job? = null
+	private var syncQuietUntil = 0L
+	override val syncItemId: UUID? get() = item?.id
+
 	init {
 		exo.addListener(object : Player.Listener {
 			override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -179,6 +188,12 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 					if (!startReported) reportStart()
 				}
 				if (playbackState == Player.STATE_ENDED) ended = true
+				// While catching up with the group, the short reload must not be announced as a new stall
+				if (syncMode && System.currentTimeMillis() > syncQuietUntil) when (playbackState) {
+					Player.STATE_BUFFERING -> SyncPlay.reportBuffering(exo.currentPosition, exo.playWhenReady)
+					Player.STATE_READY -> SyncPlay.reportReady(exo.currentPosition, exo.playWhenReady)
+					else -> Unit
+				}
 			}
 
 			override fun onTracksChanged(tracks: Tracks) = applyTrackSelection()
@@ -190,13 +205,17 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 		})
 	}
 
-	fun start(itemId: UUID, fromStart: Boolean) {
+	/** @param syncStartMs position imposed by a SyncPlay group; playback then waits for its signal. */
+	fun start(itemId: UUID, fromStart: Boolean, syncStartMs: Long? = null) {
+		syncMode = syncStartMs != null
 		scope.launch {
 			try {
 				val loaded = Repo.item(itemId)
 				item = loaded
-				val startMs = if (fromStart) 0L else loaded.userData?.playbackPositionTicks?.ticksToMs ?: 0L
+				val startMs = syncStartMs ?: if (fromStart) 0L else loaded.userData?.playbackPositionTicks?.ticksToMs ?: 0L
 				prepare(loaded, startMs, audio = null, subtitle = null, keepDefaults = true)
+				// Only now can the group drive this player: an order applied earlier would be undone by the loading above
+				if (syncMode) SyncPlay.attach(this@PlayerController)
 
 				launch {
 					segments = runCatching { api.mediaSegmentsApi.getItemSegments(itemId = loaded.id).content.items }
@@ -316,9 +335,11 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 		}.build()
 
 		ended = false
+		// In a group nobody starts alone: the first start waits for the signal, a reload keeps its state
+		val resume = if (syncMode) startReported && exo.playWhenReady else true
 		exo.setMediaItem(mediaItem, positionMs)
 		exo.prepare()
-		exo.playWhenReady = true
+		exo.playWhenReady = resume
 	}
 
 	private fun subtitleMimeType(codec: String?) = when (codec?.lowercase()) {
@@ -387,16 +408,63 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 	}
 
 	fun togglePlay() {
+		if (syncMode) {
+			if (exo.playWhenReady) SyncPlay.requestPause() else SyncPlay.requestUnpause()
+			return
+		}
 		if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
 		exo.playWhenReady = !exo.playWhenReady
 	}
 
 	fun seekBy(deltaMs: Long) {
 		val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
-		exo.seekTo((exo.currentPosition + deltaMs).coerceIn(0, duration))
+		seekTo((exo.currentPosition + deltaMs).coerceIn(0, duration))
 	}
 
-	fun seekTo(positionMs: Long) = exo.seekTo(positionMs.coerceAtLeast(0))
+	fun seekTo(positionMs: Long) {
+		if (syncMode) SyncPlay.requestSeek(positionMs) else exo.seekTo(positionMs.coerceAtLeast(0))
+	}
+
+	// region SyncPlay: orders coming from the group
+
+	override fun isPlayingNow() = exo.playWhenReady || syncJob?.isActive == true
+
+	override fun positionMs() = exo.currentPosition
+
+	override fun applyPause(positionMs: Long) {
+		syncJob?.cancel()
+		exo.playWhenReady = false
+		if (kotlin.math.abs(exo.currentPosition - positionMs) > 400) exo.seekTo(positionMs)
+	}
+
+	override fun applyUnpause(positionMs: Long, atLocalMs: Long) {
+		syncJob?.cancel()
+		syncJob = scope.launch {
+			val wait = atLocalMs - System.currentTimeMillis()
+			if (wait > 0) {
+				if (kotlin.math.abs(exo.currentPosition - positionMs) > 250) exo.seekTo(positionMs)
+				delay(wait)
+			} else {
+				// The signal is already in the past: catch up with where the group is now
+				syncQuietUntil = System.currentTimeMillis() + 3000
+				exo.seekTo(positionMs - wait)
+			}
+			exo.playWhenReady = true
+		}
+	}
+
+	override fun applySeek(positionMs: Long) {
+		syncJob?.cancel()
+		exo.playWhenReady = false
+		exo.seekTo(positionMs)
+	}
+
+	override fun applyStop() {
+		syncJob?.cancel()
+		exo.playWhenReady = false
+	}
+
+	// endregion
 
 	// region Reporting
 
@@ -462,6 +530,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 	@kotlin.OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
 	fun release() {
 		progressJob?.cancel()
+		syncJob?.cancel()
+		SyncPlay.detach(this)
 		val current = item
 		val info = if (current != null && startReported) PlaybackStopInfo(
 			itemId = current.id,

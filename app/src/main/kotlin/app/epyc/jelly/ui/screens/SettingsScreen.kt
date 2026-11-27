@@ -44,6 +44,9 @@ import app.epyc.jelly.data.Repo
 import app.epyc.jelly.data.Settings
 import app.epyc.jelly.data.Updater
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -151,6 +154,7 @@ fun ProfileScreen() {
 					focusKey = "logout",
 					onClick = {
 						HomeStore.clear()
+						app.epyc.jelly.data.SyncPlay.reset()
 						scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
 						Jelly.logout()
 					},
@@ -173,6 +177,7 @@ fun ProfileScreen() {
 							focusKey = "logout-compact",
 							onClick = {
 								HomeStore.clear()
+						app.epyc.jelly.data.SyncPlay.reset()
 								scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
 								Jelly.logout()
 							},
@@ -340,5 +345,69 @@ fun UpdatePrompt() {
 		)
 
 		else -> Unit
+	}
+}
+
+/** Create, join or leave a "watch together" group (Jellyfin SyncPlay). */
+@Composable
+fun SyncPlayPanel() {
+	val nav = LocalNav.current
+	val scope = rememberCoroutineScope()
+	val group = app.epyc.jelly.data.SyncPlay.group
+	var groups by remember { mutableStateOf<List<org.jellyfin.sdk.model.api.GroupInfoDto>>(emptyList()) }
+	androidx.compose.runtime.LaunchedEffect(group) {
+		if (group == null) groups = app.epyc.jelly.data.SyncPlay.groups()
+	}
+
+	val options = if (group != null) {
+		listOf(
+			Option("Quitter le groupe", Icons.Rounded.Close) {
+				scope.launch {
+					app.epyc.jelly.data.SyncPlay.leave()
+					nav.syncPanel = false
+				}
+			},
+			Option("Fermer", detail = "Lance un titre : il démarrera chez tous les membres") { nav.syncPanel = false },
+		)
+	} else buildList {
+		add(Option("Créer un groupe", Icons.Rounded.Add, detail = "Les autres le rejoignent depuis leur appareil") {
+			scope.launch {
+				val name = "Salon de ${Jelly.session.value?.userName.orEmpty()}".trim()
+				runCatching { app.epyc.jelly.data.SyncPlay.create(name) }
+					.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de créer le groupe" }
+				nav.syncPanel = false
+			}
+		})
+		groups.forEach { existing ->
+			add(Option(existing.groupName, Icons.Rounded.Groups, detail = existing.participants.joinToString(", ")) {
+				scope.launch {
+					runCatching { app.epyc.jelly.data.SyncPlay.join(existing.groupId) }
+						.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de rejoindre le groupe" }
+					nav.syncPanel = false
+				}
+			})
+		}
+	}
+
+	OptionsDialog(
+		title = if (group != null) group.groupName else "Regarder ensemble",
+		subtitle = if (group != null) group.participants.joinToString(", ") else "Lecture synchronisée entre plusieurs appareils",
+		options = options,
+		onDismiss = { nav.syncPanel = false },
+	)
+}
+
+/** Brief message from the group, shown at the top of any screen. */
+@Composable
+fun SyncNotice() {
+	val message = app.epyc.jelly.data.SyncPlay.notice ?: return
+	androidx.compose.runtime.LaunchedEffect(message) {
+		kotlinx.coroutines.delay(3500)
+		app.epyc.jelly.data.SyncPlay.notice = null
+	}
+	Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+		Row(Modifier.padding(top = 20.dp).glassPanel().background(Abyss.Scrim).padding(horizontal = 20.dp, vertical = 12.dp)) {
+			T(message, style = Type.BodyStrong)
+		}
 	}
 }

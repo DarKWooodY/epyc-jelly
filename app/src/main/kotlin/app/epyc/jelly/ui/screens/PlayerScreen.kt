@@ -117,13 +117,13 @@ private enum class Panel { None, Audio, Subtitles, Info, Quality }
 
 @OptIn(UnstableApi::class)
 @Composable
-fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
+fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null) {
 	val nav = LocalNav.current
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val controller = remember { PlayerController(context, scope) }
 
-	LaunchedEffect(Unit) { controller.start(itemId, fromStart) }
+	LaunchedEffect(Unit) { controller.start(itemId, fromStart, syncStartTicks?.ticksToMs) }
 	DisposableEffect(Unit) { onDispose { controller.release() } }
 	LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controller.exo.pause() }
 
@@ -205,7 +205,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 	}
 	LaunchedEffect(controller.ended) {
 		if (controller.ended) {
-			if (Settings.autoPlayNext) playNext() else nav.pop()
+			if (Settings.autoPlayNext && !controller.syncMode) playNext() else nav.pop()
 		}
 	}
 	// Optional: jump over intros and recaps without asking

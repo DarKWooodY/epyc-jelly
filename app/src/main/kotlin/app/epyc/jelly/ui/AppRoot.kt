@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import app.epyc.jelly.data.DeepLink
+import app.epyc.jelly.data.SyncPlay
 import app.epyc.jelly.data.Jelly
 import app.epyc.jelly.data.Updater
 import androidx.compose.runtime.LaunchedEffect
@@ -65,6 +66,7 @@ fun AppRoot() {
 				key(current.userId, current.serverUrl) { SignedIn() }
 			}
 			UpdatePrompt()
+			app.epyc.jelly.ui.screens.SyncNotice()
 		}
 	}
 }
@@ -80,6 +82,18 @@ private fun SignedIn() {
 
 	BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
 
+	// A title started by the SyncPlay group: open the player on it, replacing one already open
+	val groupPlay = SyncPlay.pending
+	LaunchedEffect(groupPlay) {
+		if (groupPlay != null) {
+			SyncPlay.pending = null
+			nav.menuItem = null
+			nav.syncPanel = false
+			val screen = Screen.Player(groupPlay.itemId, syncStartTicks = groupPlay.startTicks)
+			if (nav.current.screen is Screen.Player) nav.replace(screen) else nav.push(screen)
+		}
+	}
+
 	// Opened from the home screen of the TV on a precise title
 	val link = DeepLink.pending
 	LaunchedEffect(link) {
@@ -93,6 +107,7 @@ private fun SignedIn() {
 
 	CompositionLocalProvider(LocalNav provides nav) {
 		nav.menuItem?.let { app.epyc.jelly.ui.screens.ItemMenu(it) }
+		if (nav.syncPanel) app.epyc.jelly.ui.screens.SyncPlayPanel()
 		AnimatedContent(
 			targetState = nav.current,
 			contentKey = { it.id },
@@ -110,7 +125,7 @@ private fun SignedIn() {
 						Screen.Profile -> ProfileScreen()
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
-						is Screen.Player -> PlayerScreen(screen.itemId, screen.fromStart)
+						is Screen.Player -> PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)
 					}
 				}
 			}

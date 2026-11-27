@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.epyc.jelly.ui.components.FocusMemory
+import app.epyc.jelly.data.SyncPlay
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
@@ -35,7 +36,7 @@ sealed interface Screen {
 	data object Profile : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
-	data class Player(val itemId: UUID, val fromStart: Boolean = false) : Screen
+	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
 }
 
 class Entry(val screen: Screen) {
@@ -97,8 +98,16 @@ class Navigator {
 	}
 
 	fun play(item: BaseItemDto, fromStart: Boolean = false) {
-		push(Screen.Player(item.id, fromStart))
+		// In a group the title is proposed to everyone: the server then opens it on every member
+		if (SyncPlay.active) {
+			SyncPlay.requestPlay(item.id, if (fromStart) 0L else item.userData?.playbackPositionTicks ?: 0L)
+		} else {
+			push(Screen.Player(item.id, fromStart))
+		}
 	}
+
+	/** True while the "watch together" panel is open. */
+	var syncPanel by mutableStateOf(false)
 }
 
 val LocalNav = staticCompositionLocalOf<Navigator> { error("No navigator") }
