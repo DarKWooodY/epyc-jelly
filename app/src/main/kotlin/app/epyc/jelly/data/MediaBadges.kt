@@ -195,3 +195,63 @@ fun parseTranscodeInfo(transcodingUrl: String?): TranscodeInfo? {
 		videoConverted = codes.isEmpty() || codes.any { it in videoReasons },
 	)
 }
+
+// Three-letter codes used by Jellyfin that differ from the ones Java derives from its two-letter list
+private val bibliographicCodes = mapOf(
+	"fre" to "fr", "ger" to "de", "dut" to "nl", "gre" to "el", "chi" to "zh", "cze" to "cs", "ice" to "is", "alb" to "sq",
+	"arm" to "hy", "baq" to "eu", "bur" to "my", "geo" to "ka", "mac" to "mk", "mao" to "mi", "may" to "ms", "per" to "fa",
+	"rum" to "ro", "slo" to "sk", "tib" to "bo", "wel" to "cy",
+)
+
+private val twoLetterCodes: Map<String, String> by lazy {
+	java.util.Locale.getISOLanguages().associateBy({ runCatching { java.util.Locale(it).isO3Language }.getOrDefault(it) }, { it }) + bibliographicCodes
+}
+
+/** Two-letter code of a language whatever the form the file used ("fre", "fra", "fr" all give "fr"). */
+fun languageCode(code: String?): String? {
+	val lower = code?.lowercase()?.takeIf { it.isNotBlank() && it != "und" } ?: return null
+	return if (lower.length == 2) lower else twoLetterCodes[lower]
+}
+
+/** Name of a language in French ("Anglais"), null when the code means nothing. */
+fun languageName(code: String?): String? {
+	val two = languageCode(code) ?: return null
+	val name = java.util.Locale(two).getDisplayLanguage(java.util.Locale.FRENCH)
+	return name.takeIf { it.isNotBlank() && it != two }?.replaceFirstChar { it.uppercase() }
+}
+
+/** What to call a track in a list: its language in French, or whatever the file says when it has none. */
+fun MediaStream.trackTitle(): String =
+	languageName(language) ?: title?.takeIf { it.isNotBlank() } ?: displayTitle ?: "Piste $index"
+
+/** The small print under the name of a track: what sets it apart from the others in the same language. */
+fun MediaStream.trackDetail(): String {
+	val format = when (type) {
+		MediaStreamType.SUBTITLE -> when (codec?.lowercase()) {
+			"subrip", "srt" -> "SRT"
+			"ass", "ssa" -> "ASS (stylisés)"
+			"pgssub", "hdmv_pgs_subtitle" -> "PGS (image)"
+			"dvdsub", "dvd_subtitle" -> "DVD (image)"
+			"webvtt", "vtt" -> "VTT"
+			"mov_text" -> "Texte"
+			null -> null
+			else -> codec!!.uppercase()
+		}
+		MediaStreamType.AUDIO -> listOfNotNull(codecLabel().takeIf { it != "?" }, soundLabel()).distinct().joinToString(" ").takeIf { it.isNotBlank() }
+		else -> null
+	}
+	// A name given by whoever made the file ("Commentary", "Signs & songs") is worth showing
+	val english = languageCode(language)?.let { java.util.Locale(it).getDisplayLanguage(java.util.Locale.ENGLISH) }
+	val named = title?.takeIf {
+		it.isNotBlank() && languageName(language) != null &&
+			!it.equals(language, true) && !it.equals(languageName(language), true) && !it.equals(english, true)
+	}
+	return listOfNotNull(
+		if (isForced) "Forcés" else null,
+		if (isHearingImpaired) "Malentendants" else null,
+		named,
+		format,
+		if (isExternal) "fichier séparé" else null,
+		if (isDefault) "par défaut" else null,
+	).joinToString(" · ")
+}

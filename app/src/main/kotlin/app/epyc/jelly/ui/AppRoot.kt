@@ -177,7 +177,9 @@ private fun SignedIn() {
 						Screen.CastRemote -> app.epyc.jelly.ui.screens.CastRemoteScreen()
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
-						is Screen.Player -> PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)
+						is Screen.Player -> app.epyc.jelly.ui.components.CenteredFocusScroll {
+							PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)
+						}
 					}
 				}
 			}

@@ -461,6 +461,21 @@ fun <I> SectionRow(
 	}
 }
 
+/**
+ * Inside [content], a list that scrolls to follow the focus keeps the focused row in its middle:
+ * the rows before and after stay in view, instead of the focus riding the edge of the list.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun CenteredFocusScroll(content: @Composable () -> Unit) {
+	val spec = remember {
+		object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+			override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - (containerSize - size) / 2f
+		}
+	}
+	androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides spec, content = content)
+}
+
 /** Pulsing placeholders shown while a screen loads. */
 @Composable
 fun SkeletonRow(modifier: Modifier = Modifier, landscape: Boolean = true) {

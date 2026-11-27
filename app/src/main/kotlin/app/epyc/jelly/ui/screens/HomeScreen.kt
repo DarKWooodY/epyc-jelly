@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.epyc.jelly.data.Img
 import app.epyc.jelly.data.Jelly
 import app.epyc.jelly.data.Repo
@@ -251,14 +252,13 @@ fun HomeScreen() {
 fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 	val nav = LocalNav.current
 	val session = Jelly.session.value
-	Row(
-		verticalAlignment = Alignment.CenterVertically,
-		modifier = modifier.fillMaxWidth().padding(start = Edge - 12.dp, end = Edge, top = 14.dp, bottom = 4.dp),
-	) {
+	val compact = LocalLayout.current.compact
+
+	val tabs: @Composable (Modifier) -> Unit = { tabsModifier ->
 		LazyRow(
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
 			contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-			modifier = Modifier.weight(1f),
+			modifier = tabsModifier,
 		) {
 			item {
 				PillButton("Accueil", onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null)
@@ -274,7 +274,9 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 				)
 			}
 		}
-		Spacer(Modifier.width(12.dp))
+	}
+	val actions: @Composable () -> Unit = {
+		val gap = if (compact) 8.dp else 10.dp
 		// Watch together: tinted while this device is in a group
 		RoundIconButton(
 			icon = Icons.Rounded.Groups,
@@ -282,7 +284,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			tint = if (app.epyc.jelly.data.SyncPlay.active) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
 			focusKey = "tab-sync",
 		)
-		Spacer(Modifier.width(10.dp))
+		Spacer(Modifier.width(gap))
 		if (app.epyc.jelly.data.Cast.offered(androidx.compose.ui.platform.LocalContext.current)) {
 			RoundIconButton(
 				icon = if (app.epyc.jelly.data.Cast.connected) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
@@ -290,17 +292,42 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 				tint = if (app.epyc.jelly.data.Cast.connected) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
 				focusKey = "tab-cast",
 			)
-			Spacer(Modifier.width(10.dp))
+			Spacer(Modifier.width(gap))
 		}
 		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
-		Spacer(Modifier.width(10.dp))
+		Spacer(Modifier.width(gap))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
-		Spacer(Modifier.width(10.dp))
+		Spacer(Modifier.width(gap))
 		PillButton(
 			text = session?.userName?.take(1)?.uppercase().orEmpty().ifEmpty { "?" },
 			onClick = { nav.push(Screen.Profile) },
 			focusKey = "tab-profile",
 		)
+	}
+
+	if (compact) {
+		// A phone is too narrow for everything on one line: the app and its shortcuts on top,
+		// the libraries on a line of their own that scrolls sideways
+		Column(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
+			Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Edge - 4.dp, end = Edge)) {
+				app.epyc.jelly.ui.components.JellyLogo(34.dp, animated = false)
+				if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 400) {
+					app.epyc.jelly.ui.components.JellyWordmark(Modifier.padding(start = 2.dp), fontSize = 17.sp)
+				}
+				Spacer(Modifier.weight(1f))
+				actions()
+			}
+			tabs(Modifier.fillMaxWidth().padding(start = Edge - 12.dp, end = Edge - 12.dp, top = 4.dp))
+		}
+	} else {
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			modifier = modifier.fillMaxWidth().padding(start = Edge - 12.dp, end = Edge, top = 14.dp, bottom = 4.dp),
+		) {
+			tabs(Modifier.weight(1f))
+			Spacer(Modifier.width(12.dp))
+			actions()
+		}
 	}
 }
 

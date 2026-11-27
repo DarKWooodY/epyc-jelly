@@ -104,6 +104,8 @@ import app.epyc.jelly.data.Img
 import app.epyc.jelly.data.Settings
 import app.epyc.jelly.data.episodeCode
 import app.epyc.jelly.data.formatClock
+import app.epyc.jelly.data.trackDetail
+import app.epyc.jelly.data.trackTitle
 import app.epyc.jelly.data.ticksToMs
 import app.epyc.jelly.playback.PlayerController
 import app.epyc.jelly.ui.LocalNav
@@ -123,6 +125,9 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStream
 import java.util.UUID
+
+/** Almost opaque: what plays behind a panel must not show through its text. */
+private val PanelFill = Color(0xF20B0C10)
 
 private enum class Panel { None, Audio, Subtitles, SubtitleSearch, Info, Quality, Speed, Chapters, Version }
 
@@ -228,6 +233,11 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	}
 
 	BackHandler(enabled = panel != Panel.None || (overlayVisible && controller.playing)) {
+		if (panel == Panel.SubtitleSearch) {
+			// The search was opened from the subtitles: Back returns there
+			panel = Panel.Subtitles
+			return@BackHandler
+		}
 		// One press goes straight back to the picture, whether a panel is open or only the controls
 		panel = Panel.None
 		overlayVisible = false
@@ -482,7 +492,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				delay(1600)
 				scaleNotice = null
 			}
-			Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).glassPanel().background(Abyss.Scrim).padding(horizontal = 22.dp, vertical = 12.dp)) {
+			Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).glassPanel().background(PanelFill).padding(horizontal = 22.dp, vertical = 12.dp)) {
 				T("Format : $name", style = Type.BodyStrong)
 			}
 		}
@@ -512,7 +522,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			if (next != null) {
 				Row(
 					verticalAlignment = Alignment.CenterVertically,
-					modifier = Modifier.width(360.dp).glassPanel().background(Abyss.Scrim).padding(10.dp),
+					modifier = Modifier.width(360.dp).glassPanel().background(PanelFill).padding(10.dp),
 				) {
 					NetImage(Img.landscape(next, 320), Modifier.width(130.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)))
 					Column(Modifier.padding(start = 14.dp)) {
@@ -687,13 +697,14 @@ private fun TrackPanel(
 			.width(340.dp)
 			.fillMaxHeight(0.78f)
 			.glassPanel()
-			.background(Abyss.Scrim)
+			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
 		// With many languages the current one can be far down: the list opens on it so it can take the focus
 		val lead = if (allowNone) 8 + (if (onSearch != null) 1 else 0) else 0
-		val current = streams.indexOfFirst { it.index == selected }
+		val ordered = remember(streams) { Settings.orderByLanguage(streams, { it.language }, { it.trackTitle() }) }
+		val current = ordered.indexOfFirst { it.index == selected }
 		val listState = androidx.compose.foundation.lazy.rememberLazyListState(
 			// The row that takes the focus (the current language, or "off") must be on screen from the start
 			initialFirstVisibleItemIndex = ((if (current >= 0) lead + current else lead - 1) - 4).coerceAtLeast(0),
@@ -733,11 +744,12 @@ private fun TrackPanel(
 			if (allowNone) item {
 				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
 			}
-			items(streams, key = { it.index }) { stream ->
+			items(ordered, key = { it.index }) { stream ->
 				TrackRow(
-					label = stream.displayTitle ?: stream.language ?: "Piste ${stream.index}",
+					label = stream.trackTitle(),
+					detail = stream.trackDetail(),
 					selected = stream.index == selected,
-					autoFocus = stream.index == selected || (!allowNone && selected == null && stream == streams.first()),
+					autoFocus = stream.index == selected || (!allowNone && selected == null && stream == ordered.first()),
 				) { onSelect(stream.index) }
 			}
 		}
@@ -771,7 +783,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 			.width(420.dp)
 			.fillMaxHeight(0.78f)
 			.glassPanel()
-			.background(Abyss.Scrim)
+			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
 		T("Sous-titres en ligne", style = Type.Title, modifier = Modifier.padding(start = 24.dp))
@@ -803,7 +815,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 					if (found.forced == true) "forcés" else null,
 					if (found.machineTranslated == true || found.aiTranslated == true) "traduction automatique" else null,
 				).joinToString(" · ")
-				TrackRow(listOfNotNull(details.takeIf { it.isNotBlank() }, found.name).joinToString("\n"), selected = false, autoFocus = false) {
+				TrackRow(found.name ?: "Sous-titres", selected = false, autoFocus = false, detail = details) {
 					if (fetching) return@TrackRow
 					fetching = true
 					scope.launch {
@@ -835,7 +847,7 @@ private fun ChoicePanel(title: String, rows: List<ChoiceRow>) {
 			.width(340.dp)
 			.fillMaxHeight(0.78f)
 			.glassPanel()
-			.background(Abyss.Scrim)
+			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
@@ -849,7 +861,7 @@ private fun ChoicePanel(title: String, rows: List<ChoiceRow>) {
 }
 
 @Composable
-private fun TrackRow(label: String, selected: Boolean, autoFocus: Boolean, onClick: () -> Unit) {
+private fun TrackRow(label: String, selected: Boolean, autoFocus: Boolean, detail: String? = null, onClick: () -> Unit) {
 	val requester = remember { FocusRequester() }
 	LaunchedEffect(Unit) { if (autoFocus) runCatching { requester.requestFocus() } }
 	Focusable(
@@ -865,7 +877,10 @@ private fun TrackRow(label: String, selected: Boolean, autoFocus: Boolean, onCli
 			verticalAlignment = Alignment.CenterVertically,
 			modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 14.dp, vertical = 11.dp),
 		) {
-			T(label, color = content, maxLines = 2, modifier = Modifier.weight(1f))
+			Column(Modifier.weight(1f)) {
+				T(label, color = content, style = if (detail != null) Type.BodyStrong else Type.Body, maxLines = 2)
+				if (!detail.isNullOrBlank()) T(detail, color = if (focused) Abyss.OnLightDim else Abyss.TextDim, style = Type.Label, maxLines = 1)
+			}
 			if (selected) Icon(Icons.Rounded.Check, tint = content, size = 18.dp)
 		}
 	}
@@ -927,7 +942,7 @@ private fun PlaybackInfoPanel(controller: PlayerController) {
 			.padding(end = 32.dp)
 			.width(420.dp)
 			.glassPanel()
-			.background(Abyss.Scrim)
+			.background(PanelFill)
 			.padding(24.dp),
 	) {
 		val downloaded = controller.downloadQuality
@@ -989,7 +1004,7 @@ private fun QualityPanel(currentKbps: Int, onSelect: (Int) -> Unit) {
 			.padding(end = 32.dp)
 			.width(340.dp)
 			.glassPanel()
-			.background(Abyss.Scrim)
+			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
 		T("Qualité", style = Type.Title, modifier = Modifier.padding(start = 24.dp))

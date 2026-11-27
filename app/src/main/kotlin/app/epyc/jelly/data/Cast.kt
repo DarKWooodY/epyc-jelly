@@ -229,8 +229,14 @@ object Cast {
 				var path = media.transcodingUrl ?: error("Le serveur ne propose aucun flux à diffuser")
 				// What every Cast device plays; subtitles are drawn into the picture by the server
 				path = path.setQuery("VideoCodec", "h264").setQuery("AudioCodec", "aac").setQuery("TranscodingMaxAudioChannels", "2")
+					.setQuery("SegmentContainer", "ts").setQuery("BreakOnNonKeyFrames", "false")
+				// The TV fetches the stream by itself: the address must carry the access key
+				if (!Regex("[?&](api_key|ApiKey)=", RegexOption.IGNORE_CASE).containsMatchIn(path)) {
+					api.accessToken?.let { path = path.setQuery("api_key", it) }
+				}
 				if (subtitle != null) path = path.setQuery("SubtitleMethod", "Encode")
 				val url = api.createUrl(path, ignorePathParameters = true)
+				android.util.Log.i("EpycJelly", "casting " + url.replace(Regex("(api_key|ApiKey)=[^&]*", RegexOption.IGNORE_CASE), "$1=…"))
 
 				val startMs = if (fromStart) 0L else (full.userData?.playbackPositionTicks ?: 0L).ticksToMs
 				val duration = (full.runTimeTicks ?: 0L).ticksToMs
@@ -242,7 +248,8 @@ object Cast {
 				val mediaInfo = MediaInfo.Builder(url)
 					.setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
 					.setContentType("application/x-mpegURL")
-					.setHlsSegmentFormat(if (path.contains("SegmentContainer=mp4", ignoreCase = true)) HlsSegmentFormat.FMP4 else HlsSegmentFormat.TS)
+					.setHlsSegmentFormat(HlsSegmentFormat.TS)
+					.setHlsVideoSegmentFormat(com.google.android.gms.cast.HlsVideoSegmentFormat.MPEG2_TS)
 					.setMetadata(metadata)
 					.setStreamDuration(duration)
 					.build()
@@ -300,9 +307,16 @@ object Cast {
 					started = true
 					positionMs = remote.approximateStreamPosition
 					remote.streamDuration.takeIf { it > 0 }?.let { durationMs = it }
+				} else if (remote.idleReason == MediaStatus.IDLE_REASON_ERROR) {
+					error = "La TV n'a pas pu lire ce flux"
+					android.util.Log.w("EpycJelly", "the Cast device reported a playback error")
+					break
 				} else if (started) {
 					// The title is over, or was stopped from the TV
 					if (remote.idleReason == MediaStatus.IDLE_REASON_FINISHED) positionMs = durationMs
+					break
+				} else if (ticks > 45) {
+					error = "La TV n'a jamais démarré la lecture"
 					break
 				}
 				if (++ticks % 10 == 0) reportProgress()

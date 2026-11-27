@@ -166,6 +166,16 @@ object Settings {
 
 	private fun MediaStream.speaks(language: String) = shortCode(this.language) == language
 
+	/** Tracks in the order a viewer looks for them: preferred languages first, then French, English, the rest by name. */
+	fun <T> orderByLanguage(tracks: List<T>, language: (T) -> String?, name: (T) -> String): List<T> {
+		val device = java.util.Locale.getDefault().language
+		val favourites = listOf(subtitleLanguage, audioLanguage, device, "fr", "en").filter { it.length == 2 }.distinct()
+		return tracks.sortedWith(
+			compareBy<T> { track -> favourites.indexOf(languageCode(language(track))).let { if (it < 0) favourites.size else it } }
+				.thenBy { name(it).lowercase() }
+		)
+	}
+
 	/** Name of a language preference, including one learnt from the player that is not in the list. */
 	fun languageLabel(choices: List<Choice<String>>, value: String): String =
 		choices.firstOrNull { it.value == value }?.label
