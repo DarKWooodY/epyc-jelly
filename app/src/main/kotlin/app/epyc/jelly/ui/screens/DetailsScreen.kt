@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Download
 import app.epyc.jelly.data.streams
 import app.epyc.jelly.data.codecLabel
 import app.epyc.jelly.data.dynamicRangeLabel
@@ -253,6 +254,15 @@ fun DetailsScreen(id: UUID) {
 						)
 						if ((playTarget ?: current).streams().isNotEmpty()) {
 							PillButton(text = "", icon = Icons.Rounded.Info, focusKey = "technical", onClick = { showTechnical = true })
+						}
+						downloadTargetFor(current)?.let { target ->
+							PillButton(
+								text = "",
+								icon = androidx.compose.material.icons.Icons.Rounded.Download,
+								focusKey = "download",
+								prominent = app.epyc.jelly.data.Downloads.find(current.id) != null,
+								onClick = { nav.downloadTarget = target },
+							)
 						}
 					}
 					if (resumable && current.type != BaseItemKind.SERIES) {

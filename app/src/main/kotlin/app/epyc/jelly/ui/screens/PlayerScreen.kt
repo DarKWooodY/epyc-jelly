@@ -419,7 +419,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						if (controller.subtitleStreams.isNotEmpty()) {
 							PillButton(label("Sous-titres"), icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
 						}
-						PillButton(
+						if (!controller.offline) PillButton(
 							text = Settings.bitrateChoices.firstOrNull { it.value == controller.qualityKbps }?.label ?: "Qualité",
 							icon = Icons.Rounded.HighQuality,
 							prominent = controller.qualityKbps < 200_000,
@@ -438,7 +438,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 								scaleNotice = following.label
 							},
 						)
-						if (controller.versions.size > 1 && !controller.syncMode) {
+						if (controller.versions.size > 1 && !controller.syncMode && !controller.offline) {
 							PillButton(label("Version"), icon = Icons.Rounded.VideoLibrary, onClick = { panel = Panel.Version })
 						}
 						// The group plays at one speed: no choice while watching together

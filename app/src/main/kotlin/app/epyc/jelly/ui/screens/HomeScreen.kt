@@ -63,6 +63,7 @@ import app.epyc.jelly.ui.components.NetImage
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.components.RoundIconButton
+import androidx.compose.material.icons.rounded.Download
 import app.epyc.jelly.ui.components.SectionRow
 import app.epyc.jelly.ui.components.SkeletonRow
 import app.epyc.jelly.ui.theme.Abyss
@@ -162,7 +163,11 @@ fun HomeScreen() {
 				Column(Modifier.padding(Edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 					T("Impossible de charger l'accueil", style = Type.Title)
 					T(HomeStore.error.orEmpty(), color = Abyss.TextDim)
-					PillButton("Réessayer", onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
+					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						PillButton("Réessayer", onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
+						// Without a connection, what was downloaded is still there to watch
+						PillButton("Mes téléchargements", icon = Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) })
+					}
 				}
 			} else {
 				// Rows are built as a list so each one knows its position: focusing a card brings its row
@@ -273,6 +278,8 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			tint = if (app.epyc.jelly.data.SyncPlay.active) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
 			focusKey = "tab-sync",
 		)
+		Spacer(Modifier.width(10.dp))
+		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
 		Spacer(Modifier.width(10.dp))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
 		Spacer(Modifier.width(10.dp))

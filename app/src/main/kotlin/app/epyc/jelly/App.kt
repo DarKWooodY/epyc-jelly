@@ -13,6 +13,7 @@ class App : Application(), SingletonImageLoader.Factory {
 		if (BuildConfig.DEBUG) timber.log.Timber.plant(timber.log.Timber.DebugTree())
 		app.epyc.jelly.data.Settings.init(this)
 		Jelly.init(this)
+		app.epyc.jelly.data.Downloads.init(this)
 		app.epyc.jelly.data.TvHome.schedule(this)
 	}
 

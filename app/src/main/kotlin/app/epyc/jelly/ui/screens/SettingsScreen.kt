@@ -104,6 +104,22 @@ fun ItemMenu(item: BaseItemDto) {
 			close()
 			nav.push(Screen.Details(seriesId))
 		})
+		val existing = app.epyc.jelly.data.Downloads.find(item.id)
+		if (existing != null) add(Option("Supprimer le téléchargement", Icons.Rounded.Close) {
+			app.epyc.jelly.data.Downloads.remove(existing)
+			close()
+		}) else downloadTargetFor(item)?.let { target ->
+			add(Option(if (item.type == BaseItemKind.SERIES) "Télécharger la série" else "Télécharger", Icons.Rounded.Download) {
+				close()
+				nav.downloadTarget = target
+			})
+		}
+		if (item.type == BaseItemKind.EPISODE) seasonDownloadTarget(item)?.let { target ->
+			add(Option("Télécharger la saison", Icons.Rounded.Download) {
+				close()
+				nav.downloadTarget = target
+			})
+		}
 		add(Option(if (played) "Marquer comme non vu" else "Marquer comme vu", Icons.Rounded.Check) {
 			scope.launch {
 				runCatching { Repo.setPlayed(item.id, !played) }
@@ -197,6 +213,19 @@ fun ProfileScreen() {
 				item {
 					SettingRow("Connecter un autre appareil", "Valider le code Quick Connect affiché sur une TV ou un téléphone", "Saisir le code") {
 						nav.push(Screen.QuickConnect)
+					}
+				}
+				item { SectionTitle("Hors ligne") }
+				item {
+					val count = app.epyc.jelly.data.Downloads.entries.size
+					SettingRow("Téléchargements", "Films et épisodes gardés sur l'appareil", if (count == 0) "Aucun" else "$count") {
+						nav.push(Screen.Downloads)
+					}
+				}
+				item {
+					SettingRow("Télécharger en Wi-Fi uniquement", "Sinon les données mobiles sont aussi utilisées", if (Settings.downloadWifiOnly) "Oui" else "Non") {
+						Settings.saveDownloadWifiOnly(!Settings.downloadWifiOnly)
+						app.epyc.jelly.data.Downloads.applyNetworkSetting()
 					}
 				}
 				item { SectionTitle("Lecture") }

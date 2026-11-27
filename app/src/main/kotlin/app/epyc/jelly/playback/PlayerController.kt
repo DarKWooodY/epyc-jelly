@@ -83,7 +83,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 			.setConnectTimeoutMs(15_000)
 			.setReadTimeoutMs(45_000)
 			.setDefaultRequestProperties(mapOf("Authorization" to Jelly.authorizationHeader()))
-		val dataSourceFactory = DefaultDataSource.Factory(appContext, http)
+		// A downloaded title is read from the device, everything else from the server
+		val dataSourceFactory = DefaultDataSource.Factory(appContext, app.epyc.jelly.data.Downloads.playbackDataSource(http))
 
 		val extractors = DefaultExtractorsFactory().apply {
 			setConstantBitrateSeekingEnabled(true)
@@ -208,6 +209,11 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	/** @param syncStartMs position imposed by a SyncPlay group; playback then waits for its signal. */
 	fun start(itemId: UUID, fromStart: Boolean, syncStartMs: Long? = null) {
 		syncMode = syncStartMs != null
+		val downloaded = if (syncStartMs == null) app.epyc.jelly.data.Downloads.playable(itemId) else null
+		if (downloaded != null) {
+			startLocal(downloaded, fromStart)
+			return
+		}
 		scope.launch {
 			try {
 				val loaded = Repo.item(itemId)
@@ -228,6 +234,71 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 			}
 		}
 	}
+
+	// region Downloaded titles
+
+	private var local: app.epyc.jelly.data.Downloads.Entry? = null
+
+	/** True when the title plays from the device: no quality or version to choose. */
+	var offline by mutableStateOf(false)
+		private set
+
+	private fun startLocal(entry: app.epyc.jelly.data.Downloads.Entry, fromStart: Boolean) {
+		val meta = entry.meta
+		local = entry
+		offline = true
+		item = meta.item
+		source = meta.source
+		media = meta.source
+		transcoding = false
+		transcodeInfo = null
+		val streams = meta.source.mediaStreams.orEmpty()
+		val audio = streams.filter { it.type == MediaStreamType.AUDIO }
+		// A converted file carries the one audio track chosen when it was downloaded
+		audioStreams = if (meta.converted) audio.filter { it.index == meta.audioIndex }.ifEmpty { audio.take(1) } else audio
+		val saved = meta.subtitles.mapTo(HashSet()) { it.index }
+		subtitleStreams = streams.filter { it.type == MediaStreamType.SUBTITLE && (it.index in saved || (!meta.converted && !it.isExternal)) }
+		frameRate = streams.firstOrNull { it.type == MediaStreamType.VIDEO }?.let { it.realFrameRate ?: it.averageFrameRate }
+		audioIndex = meta.audioIndex ?: audioStreams.firstOrNull()?.index
+		subtitleIndex = when (val preferred = Settings.preferredSubtitle(subtitleStreams)) {
+			null -> meta.source.defaultSubtitleStreamIndex?.takeIf { wanted -> subtitleStreams.any { it.index == wanted } }
+			-1 -> null
+			else -> preferred
+		}
+		val startMs = if (fromStart) 0L
+		else app.epyc.jelly.data.Downloads.savedPosition(meta.item.id) ?: meta.item.userData?.playbackPositionTicks?.ticksToMs ?: 0L
+		loadLocal(startMs)
+
+		nextEpisode = app.epyc.jelly.data.Downloads.nextEpisode(meta.item)
+		// With a connection the usual extras still apply
+		scope.launch {
+			segments = runCatching { api.mediaSegmentsApi.getItemSegments(itemId = meta.item.id).content.items }.getOrDefault(emptyList())
+		}
+		scope.launch { if (nextEpisode == null) nextEpisode = findNextEpisode(meta.item) }
+	}
+
+	private fun loadLocal(positionMs: Long) {
+		val entry = local ?: return
+		val subtitle = entry.meta.subtitles.firstOrNull { it.index == subtitleIndex }
+		val mediaItem = entry.download.request.toMediaItem().buildUpon().apply {
+			if (subtitle != null) setSubtitleConfigurations(
+				listOf(
+					MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(java.io.File(subtitle.file)))
+						.setId("ext-${subtitle.index}")
+						.setMimeType(subtitleMimeType(subtitle.codec))
+						.setLanguage(subtitle.language)
+						.setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+						.build()
+				)
+			)
+		}.build()
+		ended = false
+		exo.setMediaItem(mediaItem, positionMs)
+		exo.prepare()
+		exo.playWhenReady = true
+	}
+
+	// endregion
 
 	private suspend fun findNextEpisode(current: BaseItemDto): BaseItemDto? {
 		val seriesId = current.seriesId
@@ -389,7 +460,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	}
 
 	fun selectQuality(kbps: Int) {
-		if (kbps == qualityKbps) return
+		if (kbps == qualityKbps || local != null) return
 		qualityKbps = kbps
 		reselect(audio = audioIndex, subtitle = subtitleIndex ?: -1)
 	}
@@ -425,6 +496,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	/** Plays another version of the same title from the current position. */
 	fun selectVersion(id: String?) {
 		val target = item ?: return
+		if (local != null) return
 		val wanted = versions.firstOrNull { it.id == id } ?: return
 		if (wanted.id == media?.id) return
 		val position = exo.currentPosition
@@ -437,6 +509,12 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	}
 
 	private fun reselect(audio: Int?, subtitle: Int) {
+		if (local != null) {
+			audioIndex = audio
+			subtitleIndex = subtitle.takeIf { it >= 0 }
+			loadLocal(exo.currentPosition)
+			return
+		}
 		val target = item ?: return
 		val position = exo.currentPosition
 		scope.launch {
@@ -571,6 +649,12 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		syncJob?.cancel()
 		SyncPlay.detach(this)
 		val current = item
+		// Where a downloaded title was left is kept on the device: the server may be out of reach
+		if (current != null && local != null) {
+			val position = exo.currentPosition
+			val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+			app.epyc.jelly.data.Downloads.savePosition(current.id, if (position > duration - 60_000) 0L else position)
+		}
 		val info = if (current != null && startReported) PlaybackStopInfo(
 			itemId = current.id,
 			mediaSourceId = source?.id,

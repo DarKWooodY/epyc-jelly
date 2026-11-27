@@ -36,10 +36,14 @@ sealed interface Screen {
 	data object Profile : Screen
 	data object QuickConnect : Screen
 	data object Activity : Screen
+	data object Downloads : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
 }
+
+/** Something the viewer asked to download: the titles are fetched when the quality dialog opens. */
+class DownloadTarget(val title: String, val load: suspend () -> List<BaseItemDto>)
 
 class Entry(val screen: Screen) {
 	val id: Int = nextId++
@@ -107,6 +111,9 @@ class Navigator {
 			push(Screen.Player(item.id, fromStart))
 		}
 	}
+
+	/** What the download dialog is asking about, if it is open. */
+	var downloadTarget by mutableStateOf<DownloadTarget?>(null)
 
 	/** True while the "watch together" panel is open. */
 	var syncPanel by mutableStateOf(false)
