@@ -3,6 +3,9 @@ package app.epyc.jelly.data
 import android.content.Context
 import android.content.SharedPreferences
 import app.epyc.jelly.BuildConfig
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jellyfin.sdk.Jellyfin
@@ -16,6 +19,16 @@ import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.AuthenticationResult
 import java.util.UUID
+
+/** An account kept on this device, to come back to it without signing in again. */
+@kotlinx.serialization.Serializable
+data class Account(
+	val serverUrl: String,
+	val serverName: String,
+	val token: String,
+	val userId: String,
+	val userName: String,
+)
 
 data class Session(
 	val serverUrl: String,
@@ -42,6 +55,44 @@ object Jelly {
 	private val _session = MutableStateFlow<Session?>(null)
 	val session: StateFlow<Session?> get() = _session
 
+	/** Every account signed in on this device. Observable. */
+	var accounts by mutableStateOf<List<Account>>(emptyList())
+		private set
+
+	/** True while the sign-in screen is shown to add an account next to the current one. */
+	var addingAccount by mutableStateOf(false)
+
+	private val json = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+	private val accountList = kotlinx.serialization.builtins.ListSerializer(Account.serializer())
+
+	private fun saveAccounts(list: List<Account>) {
+		accounts = list
+		prefs.edit().putString("accounts", json.encodeToString(accountList, list)).apply()
+	}
+
+	private fun Account.isSame(other: Account) = serverUrl == other.serverUrl && userId == other.userId
+
+	val current: Account?
+		get() = _session.value?.let { session ->
+			accounts.firstOrNull { it.serverUrl == session.serverUrl && it.userId == session.userId.toString() }
+		}
+
+	/** Makes [account] the active one. The screens rebuild themselves for the new session. */
+	fun switchTo(account: Account) {
+		val userId = runCatching { UUID.fromString(account.userId) }.getOrNull() ?: return
+		api.update(baseUrl = account.serverUrl, accessToken = account.token)
+		prefs.edit()
+			.putString("server", account.serverUrl)
+			.putString("last_server", account.serverUrl)
+			.putString("server_name", account.serverName)
+			.putString("token", account.token)
+			.putString("user_id", account.userId)
+			.putString("user_name", account.userName)
+			.apply()
+		addingAccount = false
+		_session.value = Session(account.serverUrl, account.serverName, account.token, userId, account.userName)
+	}
+
 	val lastServerUrl: String
 		get() = prefs.getString("last_server", null) ?: BuildConfig.DEFAULT_SERVER
 
@@ -67,6 +118,13 @@ object Jelly {
 				userId = userId,
 				userName = prefs.getString("user_name", null).orEmpty(),
 			)
+		}
+
+		accounts = runCatching { json.decodeFromString(accountList, prefs.getString("accounts", null).orEmpty()) }.getOrDefault(emptyList())
+		// A session from before accounts were kept in a list joins it
+		_session.value?.let { session ->
+			val own = Account(session.serverUrl, session.serverName, session.token, session.userId.toString(), session.userName)
+			if (accounts.none { it.isSame(own) }) saveAccounts(accounts + own)
 		}
 	}
 
@@ -128,10 +186,22 @@ object Jelly {
 			.putString("user_id", user.id.toString())
 			.putString("user_name", user.name)
 			.apply()
+		val account = Account(serverUrl, serverName, token, user.id.toString(), user.name.orEmpty())
+		saveAccounts(accounts.filterNot { it.isSame(account) } + account)
+		addingAccount = false
 		_session.value = Session(serverUrl, serverName, token, user.id, user.name.orEmpty())
 	}
 
+	/** Forgets the current account. Another one kept on the device takes over, if any. */
 	fun logout() {
+		val leaving = current
+		val remaining = accounts.filterNot { leaving != null && it.isSame(leaving) }
+		saveAccounts(remaining)
+		val next = remaining.firstOrNull()
+		if (next != null) {
+			switchTo(next)
+			return
+		}
 		prefs.edit().remove("token").remove("user_id").remove("user_name").apply()
 		api.update(accessToken = null)
 		_session.value = null

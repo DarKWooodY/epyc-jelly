@@ -45,6 +45,8 @@ import app.epyc.jelly.data.Settings
 import app.epyc.jelly.data.Updater
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Schedule
@@ -144,6 +146,13 @@ fun ItemMenu(item: BaseItemDto) {
 	OptionsDialog(title = item.displayTitle(), subtitle = item.displaySubtitle(), options = options, onDismiss = ::close)
 }
 
+/** What belongs to the session that is being left: its home screen, its group, its rows on the TV. */
+private fun leaveSession(scope: kotlinx.coroutines.CoroutineScope) {
+	HomeStore.clear()
+	app.epyc.jelly.data.SyncPlay.reset()
+	scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
+}
+
 /** Account and preferences. */
 @Composable
 fun ProfileScreen() {
@@ -152,6 +161,7 @@ fun ProfileScreen() {
 	val compact = LocalLayout.current.compact
 	val onTv = LocalLayout.current.tv
 	val nav = LocalNav.current
+	var showAccounts by remember { mutableStateOf(false) }
 	val scope = rememberCoroutineScope()
 
 	Box(Modifier.fillMaxSize()) {
@@ -173,9 +183,7 @@ fun ProfileScreen() {
 					text = "Se déconnecter",
 					focusKey = "logout",
 					onClick = {
-						HomeStore.clear()
-						app.epyc.jelly.data.SyncPlay.reset()
-						scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
+						leaveSession(scope)
 						Jelly.logout()
 					},
 				)
@@ -196,17 +204,25 @@ fun ProfileScreen() {
 							text = "Se déconnecter",
 							focusKey = "logout-compact",
 							onClick = {
-								HomeStore.clear()
-						app.epyc.jelly.data.SyncPlay.reset()
-								scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
+								leaveSession(scope)
 								Jelly.logout()
 							},
 						)
 					}
 				}
+				item { SectionTitle("Compte") }
+				item {
+					val count = Jelly.accounts.size
+					SettingRow(
+						"Changer de compte",
+						"Plusieurs personnes, ou plusieurs serveurs, sur le même appareil",
+						if (count > 1) "$count comptes" else "Ajouter",
+						autoFocus = true,
+					) { showAccounts = true }
+				}
 				item { SectionTitle("Serveur") }
 				item {
-					SettingRow("Activité", "Qui regarde quoi, sur quel appareil et en quelle qualité", "Voir", autoFocus = true) {
+					SettingRow("Activité", "Qui regarde quoi, sur quel appareil et en quelle qualité", "Voir") {
 						nav.push(Screen.Activity)
 					}
 				}
@@ -317,6 +333,27 @@ fun ProfileScreen() {
 		}
 	}
 
+	if (showAccounts) {
+		val active = Jelly.current
+		OptionsDialog(
+			title = "Comptes",
+			subtitle = "Chaque compte garde sa connexion sur cet appareil",
+			options = Jelly.accounts.map { account ->
+				Option(account.userName, Icons.Rounded.Person, selected = account == active, detail = account.serverName.ifBlank { account.serverUrl }) {
+					showAccounts = false
+					if (account != active) {
+						leaveSession(scope)
+						Jelly.switchTo(account)
+					}
+				}
+			} + Option("Ajouter un compte", Icons.Rounded.Add, detail = "Un autre utilisateur ou un autre serveur") {
+				showAccounts = false
+				Jelly.addingAccount = true
+			},
+			onDismiss = { showAccounts = false },
+		)
+	}
+
 	picker?.let { current ->
 		OptionsDialog(
 			title = current.title,
@@ -416,6 +453,7 @@ fun SyncPlayPanel() {
 	val scope = rememberCoroutineScope()
 	val group = app.epyc.jelly.data.SyncPlay.group
 	var groups by remember { mutableStateOf<List<org.jellyfin.sdk.model.api.GroupInfoDto>>(emptyList()) }
+	var inviting by remember { mutableStateOf(false) }
 	androidx.compose.runtime.LaunchedEffect(group) {
 		if (group == null) groups = app.epyc.jelly.data.SyncPlay.groups()
 	}
@@ -428,6 +466,7 @@ fun SyncPlayPanel() {
 					nav.syncPanel = false
 				}
 			},
+			Option("Inviter un appareil", Icons.Rounded.PersonAdd, detail = "Une invitation s'affiche sur l'appareil choisi") { inviting = true },
 			Option("Fermer", detail = "Lance un titre : il démarrera chez tous les membres") { nav.syncPanel = false },
 		)
 	} else buildList {
@@ -450,6 +489,33 @@ fun SyncPlayPanel() {
 		}
 	}
 
+	if (inviting && group != null) {
+		var devices by remember { mutableStateOf<List<org.jellyfin.sdk.model.api.SessionInfoDto>?>(null) }
+		androidx.compose.runtime.LaunchedEffect(Unit) { devices = app.epyc.jelly.data.SyncPlay.invitable() }
+		val list = devices
+		OptionsDialog(
+			title = "Inviter",
+			subtitle = when {
+				list == null -> "Recherche des appareils connectés…"
+				list.isEmpty() -> "Aucun autre appareil connecté pour l'instant"
+				else -> "L'invitation s'affiche sur l'appareil ; avec EPYC Jelly il suffit de l'accepter"
+			},
+			options = list.orEmpty().map { device ->
+				Option(
+					label = listOfNotNull(device.userName, device.deviceName).joinToString(" · "),
+					icon = Icons.Rounded.PersonAdd,
+					detail = listOfNotNull(device.client, device.applicationVersion).joinToString(" "),
+				) {
+					app.epyc.jelly.data.SyncPlay.sendInvite(device)
+					inviting = false
+					nav.syncPanel = false
+				}
+			} + Option("Retour") { inviting = false },
+			onDismiss = { inviting = false },
+		)
+		return
+	}
+
 	OptionsDialog(
 		title = if (group != null) group.groupName else "Regarder ensemble",
 		subtitle = if (group != null) group.participants.joinToString(", ") else "Lecture synchronisée entre plusieurs appareils",
@@ -459,6 +525,28 @@ fun SyncPlayPanel() {
 }
 
 /** Brief message from the group, shown at the top of any screen. */
+/** Someone asked this device to join their group: accept in one press. */
+@Composable
+fun SyncInvite() {
+	val invite = app.epyc.jelly.data.SyncPlay.invite ?: return
+	val scope = rememberCoroutineScope()
+	OptionsDialog(
+		title = "Regarder ensemble",
+		subtitle = "Invitation au groupe « ${invite.groupName} »",
+		options = listOf(
+			Option("Rejoindre", Icons.Rounded.Groups) {
+				app.epyc.jelly.data.SyncPlay.invite = null
+				scope.launch {
+					val joined = app.epyc.jelly.data.SyncPlay.accept(invite)
+					app.epyc.jelly.data.SyncPlay.notice = if (joined) "Tu as rejoint « ${invite.groupName} »" else "Ce groupe n'existe plus"
+				}
+			},
+			Option("Plus tard", Icons.Rounded.Schedule) { app.epyc.jelly.data.SyncPlay.invite = null },
+		),
+		onDismiss = { app.epyc.jelly.data.SyncPlay.invite = null },
+	)
+}
+
 @Composable
 fun SyncNotice() {
 	val message = app.epyc.jelly.data.SyncPlay.notice ?: return

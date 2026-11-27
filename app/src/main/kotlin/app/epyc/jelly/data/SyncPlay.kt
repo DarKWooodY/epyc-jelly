@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jellyfin.sdk.model.api.GroupStateType
 import org.jellyfin.sdk.model.api.SyncPlayStateUpdate
+import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.syncPlayApi
 import org.jellyfin.sdk.api.client.extensions.timeSyncApi
 import org.jellyfin.sdk.api.sockets.subscribe
@@ -79,6 +80,67 @@ object SyncPlay {
 
 	val active get() = group != null
 
+	/** An invitation received from another member, waiting for an answer. */
+	class Invite(val text: String, val groupName: String)
+
+	var invite by mutableStateOf<Invite?>(null)
+
+	// Jellyfin has no invitation of its own: it travels as a message between devices. Any app shows
+	// its text; EPYC Jelly recognises the header and offers to join in one press.
+	private const val INVITE_HEADER = "Regarder ensemble"
+
+	/** Devices that can be invited: the ones the server lets this account see, apart from this one. */
+	suspend fun invitable(): List<org.jellyfin.sdk.model.api.SessionInfoDto> = runCatching {
+		api.sessionApi.getSessions(activeWithinSeconds = 900).content
+			.filter { it.id != null && (app.epyc.jelly.BuildConfig.DEBUG || it.deviceId != api.deviceInfo.id) }
+			.sortedByDescending { it.lastActivityDate }
+	}.getOrDefault(emptyList())
+
+	suspend fun invite(device: org.jellyfin.sdk.model.api.SessionInfoDto): Boolean {
+		val current = group ?: return false
+		val id = device.id ?: return false
+		val me = Jelly.session.value?.userName.orEmpty()
+		return runCatching {
+			api.sessionApi.sendMessageCommand(
+				sessionId = id,
+				data = org.jellyfin.sdk.model.api.MessageCommand(
+					header = INVITE_HEADER,
+					text = "$me t'invite à regarder ensemble dans « ${current.groupName} »",
+					timeoutMs = 15_000,
+				),
+			)
+		}.onFailure { android.util.Log.w("EpycSync", "invitation not sent", it) }.isSuccess
+	}
+
+	/** Sends the invitation and says how it went. Outlives the panel it was asked from. */
+	fun sendInvite(device: org.jellyfin.sdk.model.api.SessionInfoDto) {
+		scope.launch {
+			val sent = invite(device)
+			notice = if (sent) "Invitation envoyée à ${device.userName ?: device.deviceName.orEmpty()}" else "L'invitation n'a pas pu être envoyée"
+		}
+	}
+
+	/** Joins the group an invitation was about. False when it is gone. */
+	suspend fun accept(invitation: Invite): Boolean {
+		val wanted = groups().firstOrNull { it.groupName == invitation.groupName } ?: return false
+		return runCatching { join(wanted.groupId) }.isSuccess
+	}
+
+	private fun onMessage(command: org.jellyfin.sdk.model.api.GeneralCommand) {
+		android.util.Log.i("EpycSync", "message ${command.name} keys=${command.arguments.keys}")
+		if (command.name != org.jellyfin.sdk.model.api.GeneralCommandType.DISPLAY_MESSAGE) return
+		val arguments = command.arguments
+		val text = arguments["Text"] ?: arguments["text"] ?: return
+		val header = arguments["Header"] ?: arguments["header"]
+		val groupName = Regex("«\\s*(.+?)\\s*»").find(text)?.groupValues?.get(1)
+		if (header == INVITE_HEADER && groupName != null) {
+			if (group?.groupName != groupName || app.epyc.jelly.BuildConfig.DEBUG) invite = Invite(text, groupName)
+		} else {
+			// Any other message sent to this device (by the administrator for instance) is shown as is
+			notice = listOfNotNull(header, text).joinToString(" — ")
+		}
+	}
+
 	private var playlistItemId: UUID = UUID(0, 0)
 	private var target: SyncTarget? = null
 	private var heldCommand: SendCommand? = null
@@ -124,7 +186,23 @@ object SyncPlay {
 		api.webSocket.subscribe<SyncPlayCommandMessage>()
 			.onEach { message -> runCatching { message.data?.let(::onCommand) } }
 			.launchIn(listenScope)
+		api.webSocket.subscribe<org.jellyfin.sdk.model.api.GeneralCommandMessage>()
+			.onEach { message -> runCatching { message.data?.let(::onMessage) } }
+			.launchIn(listenScope)
 		listeners = job
+		// Tells the server this device can show messages, so an invitation reaches it
+		scope.launch {
+			runCatching {
+				api.sessionApi.postFullCapabilities(
+					data = org.jellyfin.sdk.model.api.ClientCapabilitiesDto(
+						playableMediaTypes = listOf(org.jellyfin.sdk.model.api.MediaType.VIDEO, org.jellyfin.sdk.model.api.MediaType.AUDIO),
+						supportedCommands = listOf(org.jellyfin.sdk.model.api.GeneralCommandType.DISPLAY_MESSAGE),
+						supportsMediaControl = false,
+						supportsPersistentIdentifier = true,
+					),
+				)
+			}
+		}
 	}
 
 	suspend fun groups(): List<GroupInfoDto> = runCatching {
@@ -159,6 +237,7 @@ object SyncPlay {
 		listeners = null
 		group = null
 		pending = null
+		invite = null
 		heldCommand = null
 		target = null
 	}

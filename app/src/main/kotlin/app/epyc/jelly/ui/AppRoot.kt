@@ -75,13 +75,16 @@ fun AppRoot() {
 		}
 		CompositionLocalProvider(LocalLayout provides layout) {
 			val current = session
-			if (current == null) {
+			if (current == null || Jelly.addingAccount) {
+				// Adding an account next to the current one: Back gives up and returns to it
+				BackHandler(enabled = current != null) { Jelly.addingAccount = false }
 				LoginScreen()
 			} else {
 				key(current.userId, current.serverUrl) { SignedIn() }
 			}
 			UpdatePrompt()
 			app.epyc.jelly.ui.screens.SyncNotice()
+			if (current != null) app.epyc.jelly.ui.screens.SyncInvite()
 		}
 	}
 }
