@@ -212,6 +212,12 @@ fun ProfileScreen() {
 					}
 				}
 
+				item {
+					SettingRow("Format de l'image", "Se change aussi pendant la lecture", labelOf(Settings.videoScaleChoices, Settings.videoScale)) {
+						picker = Picker("Format de l'image", Settings.videoScaleChoices.map { it.label to { Settings.saveVideoScale(it.value) } }, labelOf(Settings.videoScaleChoices, Settings.videoScale))
+					}
+				}
+
 				item { SectionTitle("Sous-titres") }
 				item {
 					SettingRow("Sous-titres préférés", null, labelOf(Settings.subtitleChoices, Settings.subtitleLanguage)) {

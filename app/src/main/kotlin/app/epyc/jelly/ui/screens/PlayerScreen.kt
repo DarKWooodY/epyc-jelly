@@ -88,7 +88,9 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.compose.material.icons.rounded.AspectRatio
 import app.epyc.jelly.data.Img
 import app.epyc.jelly.data.Settings
 import app.epyc.jelly.data.episodeCode
@@ -173,6 +175,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 
 	var overlayVisible by remember { mutableStateOf(true) }
 	var panel by remember { mutableStateOf(Panel.None) }
+	var scaleNotice by remember { mutableStateOf<String?>(null) }
 	var interaction by remember { mutableIntStateOf(0) }
 	LaunchedEffect(interaction, overlayVisible, controller.playing, panel) {
 		if (overlayVisible && controller.playing && panel == Panel.None) {
@@ -295,13 +298,23 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			},
 			// Subtitles move up while the controls are shown so they never overlap
 			update = { view ->
+				view.resizeMode = when (Settings.videoScale) {
+					"zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+					"fit" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+					// Stretched and forced ratios fill the frame they are given
+					else -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+				}
 				view.subtitleView?.setFractionalTextSize(Settings.subtitleSize)
 				view.subtitleView?.setStyle(captionStyle(Settings.subtitleBackground))
 				// With a background the viewer's style always wins over the one stored in the file
 				view.subtitleView?.setApplyEmbeddedStyles(Settings.subtitleBackground == "outline")
 				view.subtitleView?.setBottomPaddingFraction(if (overlayVisible) 0.25f else 0.07f)
 			},
-			modifier = Modifier.fillMaxSize(),
+			modifier = when (Settings.videoScale) {
+				"16:9" -> Modifier.align(Alignment.Center).aspectRatio(16f / 9f)
+				"4:3" -> Modifier.align(Alignment.Center).aspectRatio(4f / 3f)
+				else -> Modifier.fillMaxSize()
+			},
 		)
 
 		// Loading / error states
@@ -384,7 +397,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						val compactBar = LocalLayout.current.compact || !LocalLayout.current.tv
 						fun label(text: String) = if (compactBar) "" else text
 						PillButton(
-							text = label(if (controller.transcoding) "Transcodage" else "Direct"),
+							text = if (controller.transcoding) label("Transcodage") else "",
 							icon = Icons.Rounded.Info,
 							prominent = controller.transcoding,
 							onClick = { panel = Panel.Info },
@@ -401,11 +414,34 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							prominent = controller.qualityKbps < 200_000,
 							onClick = { panel = Panel.Quality },
 						)
+						// Picture format: each press moves to the next one, its name shows briefly
+						PillButton(
+							text = "",
+							icon = Icons.Rounded.AspectRatio,
+							prominent = Settings.videoScale != "fit",
+							onClick = {
+								val choices = Settings.videoScaleChoices
+								val following = choices[(choices.indexOfFirst { it.value == Settings.videoScale } + 1) % choices.size]
+								Settings.saveVideoScale(following.value)
+								scaleNotice = following.label
+							},
+						)
 						if (next != null) {
-							PillButton(label("Épisode suivant"), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
+							PillButton(label("Suivant"), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
 						}
 					}
 				}
+			}
+		}
+
+		// Name of the picture format just chosen
+		scaleNotice?.let { name ->
+			LaunchedEffect(name) {
+				delay(1600)
+				scaleNotice = null
+			}
+			Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).glassPanel().background(Abyss.Scrim).padding(horizontal = 22.dp, vertical = 12.dp)) {
+				T("Format : $name", style = Type.BodyStrong)
 			}
 		}
 

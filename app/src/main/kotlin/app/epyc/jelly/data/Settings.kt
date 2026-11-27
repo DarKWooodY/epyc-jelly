@@ -57,6 +57,14 @@ object Settings {
 		Choice("dim", "Fond sombre"),
 		Choice("black", "Fond noir"),
 	)
+	/** How the picture fills the screen in the player. */
+	val videoScaleChoices = listOf(
+		Choice("fit", "Adapté"),
+		Choice("zoom", "Plein écran (rogné)"),
+		Choice("stretch", "Étiré"),
+		Choice("16:9", "16:9"),
+		Choice("4:3", "4:3"),
+	)
 	val ambientChoices = listOf(
 		Choice(AmbientMode.VIDEO, "Vidéo et musique"),
 		Choice(AmbientMode.MUSIC, "Musique seulement"),
@@ -81,6 +89,8 @@ object Settings {
 		private set
 	var matchFrameRate by mutableStateOf(true)
 		private set
+	var videoScale by mutableStateOf("fit")
+		private set
 
 	fun init(context: Context) {
 		prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -93,6 +103,7 @@ object Settings {
 		autoSkipIntro = prefs.getBoolean("auto_skip_intro", false)
 		subtitleBackground = prefs.getString("subtitle_background", "outline") ?: "outline"
 		matchFrameRate = prefs.getBoolean("match_frame_rate", true)
+		videoScale = prefs.getString("video_scale", "fit") ?: "fit"
 	}
 
 	fun saveMaxBitrate(value: Int) { maxBitrateKbps = value; prefs.edit().putInt("max_bitrate_kbps", value).apply() }
@@ -104,6 +115,7 @@ object Settings {
 	fun saveAutoSkipIntro(value: Boolean) { autoSkipIntro = value; prefs.edit().putBoolean("auto_skip_intro", value).apply() }
 	fun saveSubtitleBackground(value: String) { subtitleBackground = value; prefs.edit().putString("subtitle_background", value).apply() }
 	fun saveMatchFrameRate(value: Boolean) { matchFrameRate = value; prefs.edit().putBoolean("match_frame_rate", value).apply() }
+	fun saveVideoScale(value: String) { videoScale = value; prefs.edit().putString("video_scale", value).apply() }
 
 	// Jellyfin reports ISO 639-2 codes, sometimes in their bibliographic and sometimes terminologic form
 	private val languageCodes = mapOf(
