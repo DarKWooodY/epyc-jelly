@@ -124,6 +124,7 @@ object Repo {
 		sort: LibrarySort = LibrarySort.NAME,
 		filter: LibraryFilter = LibraryFilter.ALL,
 		genre: String? = null,
+		letter: String? = null,
 	): Page {
 		val types = when (view.collectionType) {
 			CollectionType.MOVIES -> listOf(BaseItemKind.MOVIE)
@@ -141,6 +142,9 @@ object Repo {
 			filters = if (filter == LibraryFilter.UNPLAYED) listOf(ItemFilter.IS_UNPLAYED) else null,
 			isFavorite = if (filter == LibraryFilter.FAVORITES) true else null,
 			genres = genre?.let { listOf(it) },
+			// "#" stands for everything filed before the letter A (digits, symbols)
+			nameStartsWith = letter?.takeIf { it != "#" },
+			nameLessThan = if (letter == "#") "A" else null,
 			startIndex = startIndex,
 			limit = limit,
 			fields = fields,

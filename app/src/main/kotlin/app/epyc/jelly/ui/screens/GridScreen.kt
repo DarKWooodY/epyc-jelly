@@ -24,6 +24,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import app.epyc.jelly.ui.components.Focusable
 import app.epyc.jelly.ui.components.Option
 import app.epyc.jelly.ui.components.OptionsDialog
 import androidx.compose.runtime.setValue
@@ -51,23 +59,24 @@ fun GridScreen(source: GridSource) {
 	var sort by rememberSaveable { mutableStateOf(Repo.LibrarySort.NAME) }
 	var filter by rememberSaveable { mutableStateOf(Repo.LibraryFilter.ALL) }
 	var genre by rememberSaveable { mutableStateOf<String?>(null) }
+	var letter by rememberSaveable { mutableStateOf<String?>(null) }
 	var genres by remember { mutableStateOf<List<String>>(emptyList()) }
 	var picker by remember { mutableStateOf<String?>(null) }
 	val library = (source as? GridSource.Library)?.view
 	LaunchedEffect(library?.id) { if (library != null) genres = Repo.genres(library) }
 
-	val items = remember(source, sort, filter, genre) { mutableStateListOf<BaseItemDto>() }
-	var total by remember(source, sort, filter, genre) { mutableIntStateOf(-1) }
-	var requested by remember(source, sort, filter, genre) { mutableIntStateOf(PAGE_SIZE) }
-	var error by remember(source, sort, filter, genre) { mutableStateOf<String?>(null) }
+	val items = remember(source, sort, filter, genre, letter) { mutableStateListOf<BaseItemDto>() }
+	var total by remember(source, sort, filter, genre, letter) { mutableIntStateOf(-1) }
+	var requested by remember(source, sort, filter, genre, letter) { mutableIntStateOf(PAGE_SIZE) }
+	var error by remember(source, sort, filter, genre, letter) { mutableStateOf<String?>(null) }
 
-	LaunchedEffect(source, sort, filter, genre, requested) {
+	LaunchedEffect(source, sort, filter, genre, letter, requested) {
 		if (total in 0..items.size) return@LaunchedEffect
 		runCatching {
 			when (source) {
 				is GridSource.Library -> {
 					val random = sort == Repo.LibrarySort.RANDOM
-					val page = Repo.libraryItems(source.view, items.size, if (random) 120 else PAGE_SIZE, sort, filter, genre)
+					val page = Repo.libraryItems(source.view, items.size, if (random) 120 else PAGE_SIZE, sort, filter, genre, letter)
 					val known = items.mapTo(HashSet()) { it.id }
 					items.addAll(page.items.filter { it.id !in known })
 					// A random order cannot be paged: every request would shuffle again
@@ -89,13 +98,14 @@ fun GridScreen(source: GridSource) {
 		AuroraBackground()
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
 			TopBar(selected = (source as? GridSource.Library)?.view?.id)
+			Row(Modifier.fillMaxSize()) {
 			LazyVerticalGrid(
 				columns = GridCells.Adaptive(minSize = 118.dp),
 				state = rememberLazyGridState(),
-				contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 10.dp, bottom = 48.dp),
+				contentPadding = PaddingValues(start = 48.dp, end = if (library != null) 14.dp else 48.dp, top = 10.dp, bottom = 48.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalArrangement = Arrangement.spacedBy(18.dp),
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier.weight(1f).fillMaxHeight(),
 			) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
 					Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -129,6 +139,8 @@ fun GridScreen(source: GridSource) {
 						onClick = { nav.open(item) },
 					)
 				}
+			}
+			if (library != null) LetterRail(selected = letter, onSelect = { letter = if (letter == it) null else it })
 			}
 		}
 	}
@@ -216,6 +228,49 @@ fun SearchScreen() {
 						width = Dp.Unspecified,
 						focusKey = "s-${item.id}",
 						onClick = { nav.open(item) },
+					)
+				}
+			}
+		}
+	}
+}
+
+/**
+ * Alphabet on the right edge of a library: picking a letter keeps only the titles starting with it,
+ * picking it again shows everything.
+ */
+@Composable
+private fun LetterRail(selected: String?, onSelect: (String) -> Unit) {
+	val letters = remember { listOf("#") + ('A'..'Z').map { it.toString() } }
+	Column(
+		verticalArrangement = Arrangement.SpaceEvenly,
+		horizontalAlignment = Alignment.CenterHorizontally,
+		modifier = Modifier.width(44.dp).fillMaxHeight().padding(top = 4.dp, bottom = 14.dp, end = 12.dp),
+	) {
+		letters.forEach { letter ->
+			Focusable(
+				onClick = { onSelect(letter) },
+				shape = CircleShape,
+				scale = 1.5f,
+				outline = false,
+				focusKey = "letter-$letter",
+				modifier = Modifier.weight(1f).width(26.dp),
+			) { focused ->
+				val active = letter == selected
+				Box(
+					contentAlignment = Alignment.Center,
+					modifier = Modifier.fillMaxSize().background(
+						when {
+							focused -> Abyss.Accent
+							active -> Abyss.GlassStrong
+							else -> Color.Transparent
+						}
+					),
+				) {
+					T(
+						letter,
+						style = Type.Caption,
+						color = if (focused) Abyss.OnLight else if (active) Abyss.Text else Abyss.TextDim,
 					)
 				}
 			}

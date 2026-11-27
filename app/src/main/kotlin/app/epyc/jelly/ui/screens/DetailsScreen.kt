@@ -24,6 +24,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.material.icons.rounded.Info
+import app.epyc.jelly.data.streams
+import app.epyc.jelly.data.codecLabel
+import app.epyc.jelly.data.dynamicRangeLabel
+import app.epyc.jelly.data.resolutionLabel
+import app.epyc.jelly.data.soundLabel
+import app.epyc.jelly.data.languageFlag
+import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.OptionsDialog
+import org.jellyfin.sdk.model.api.MediaStreamType
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -93,6 +105,8 @@ fun DetailsScreen(id: UUID) {
 	var highlightedEpisode by remember { mutableStateOf<BaseItemDto?>(null) }
 	var favorite by remember { mutableStateOf(false) }
 	var played by remember { mutableStateOf(false) }
+	var showTechnical by remember { mutableStateOf(false) }
+	val listState = rememberLazyListState()
 
 	// (Re)loaded every time the screen is shown so progress is fresh after playback
 	LaunchedEffect(id) {
@@ -141,8 +155,10 @@ fun DetailsScreen(id: UUID) {
 		// What the main button plays: the episode to watch next for a show, the title itself otherwise
 		val playTarget = if (current.type == BaseItemKind.SERIES) nextUp ?: episodes.firstOrNull() else current
 		val resumable = (playTarget?.userData?.playbackPositionTicks ?: 0) > 0
+		if (showTechnical) TechnicalDialog(playTarget ?: current) { showTechnical = false }
 
 		LazyColumn(
+			state = listState,
 			contentPadding = PaddingValues(bottom = 56.dp),
 			modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
 		) {
@@ -183,7 +199,9 @@ fun DetailsScreen(id: UUID) {
 					Row(
 						horizontalArrangement = Arrangement.spacedBy(10.dp),
 						verticalAlignment = Alignment.CenterVertically,
-						modifier = Modifier.padding(top = 6.dp),
+						// Coming back up to the buttons brings the whole header back: without this the list only
+						// scrolls far enough to show the buttons and the top of the page stays cut off
+						modifier = Modifier.padding(top = 6.dp).onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } },
 					) {
 						if (playTarget != null) {
 							val code = if (current.type == BaseItemKind.SERIES) playTarget.episodeCode() else null
@@ -225,6 +243,9 @@ fun DetailsScreen(id: UUID) {
 								scope.launch { runCatching { Repo.setFavorite(current.id, favorite) } }
 							},
 						)
+						if ((playTarget ?: current).streams().isNotEmpty()) {
+							PillButton(text = "", icon = Icons.Rounded.Info, focusKey = "technical", onClick = { showTechnical = true })
+						}
 					}
 					if (resumable && current.type != BaseItemKind.SERIES) {
 						playTarget?.remainingLabel()?.let { T(it, style = Type.Label, color = Abyss.TextDim) }
@@ -380,4 +401,42 @@ private fun PersonCard(person: BaseItemPerson, onClick: () -> Unit) {
 			T(it, style = Type.Caption, color = Abyss.TextFaint, maxLines = 1)
 		}
 	}
+}
+
+/** Everything the file contains: picture, every audio track and every subtitle track. */
+@Composable
+private fun TechnicalDialog(item: BaseItemDto, onDismiss: () -> Unit) {
+	val streams = item.streams()
+	val video = streams.firstOrNull { it.type == MediaStreamType.VIDEO }
+	val audios = streams.filter { it.type == MediaStreamType.AUDIO }
+	val subtitles = streams.filter { it.type == MediaStreamType.SUBTITLE }
+
+	val lines = buildList {
+		if (video != null) add(
+			Option(
+				label = listOfNotNull(video.resolutionLabel(), video.dynamicRangeLabel() ?: "SDR", video.codecLabel()).joinToString(" · "),
+				detail = "Image",
+				onClick = onDismiss,
+			)
+		)
+		audios.forEach { stream ->
+			add(
+				Option(
+					label = listOfNotNull(languageFlag(stream.language), stream.codecLabel(), stream.soundLabel()).joinToString("  "),
+					detail = if (stream.isDefault) "Audio · par défaut" else "Audio",
+					onClick = onDismiss,
+				)
+			)
+		}
+		subtitles.forEach { stream ->
+			add(
+				Option(
+					label = listOfNotNull(languageFlag(stream.language), stream.title ?: stream.codec?.uppercase()).joinToString("  "),
+					detail = listOfNotNull("Sous-titres", "forcés".takeIf { stream.isForced }, "externes".takeIf { stream.isExternal }).joinToString(" · "),
+					onClick = onDismiss,
+				)
+			)
+		}
+	}
+	OptionsDialog(title = "Détails du fichier", subtitle = item.name, options = lines, onDismiss = onDismiss)
 }

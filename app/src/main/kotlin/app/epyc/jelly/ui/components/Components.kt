@@ -485,7 +485,7 @@ private fun menuAction(item: BaseItemDto): (() -> Unit)? {
 
 /**
  * Picture and sound quality of a title at a glance (4K, Dolby Vision, Atmos…), followed by the
- * languages it can be heard and subtitled in.
+ * languages it can be heard in. Subtitles are listed in the file details of the title page.
  */
 @Composable
 fun MediaBadgeRow(item: BaseItemDto, modifier: Modifier = Modifier) {
@@ -496,10 +496,6 @@ fun MediaBadgeRow(item: BaseItemDto, modifier: Modifier = Modifier) {
 		if (badges.audioLanguages.isNotEmpty()) {
 			Icon(Icons.AutoMirrored.Rounded.VolumeUp, tint = Abyss.TextDim, size = 15.dp, modifier = Modifier.padding(start = 6.dp))
 			T(badges.audioLanguages.joinToString(" "), style = Type.Body, color = Abyss.Text, maxLines = 1)
-		}
-		if (badges.subtitleLanguages.isNotEmpty()) {
-			Icon(Icons.Rounded.Subtitles, tint = Abyss.TextDim, size = 15.dp, modifier = Modifier.padding(start = 6.dp))
-			T(badges.subtitleLanguages.joinToString(" "), style = Type.Body, color = Abyss.Text, maxLines = 1)
 		}
 	}
 }

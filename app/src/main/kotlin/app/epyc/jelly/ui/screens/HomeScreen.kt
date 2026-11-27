@@ -183,17 +183,14 @@ fun HomeScreen() {
 							}
 						}
 					}
-					if (HomeStore.views.isNotEmpty()) add { rowIndex ->
-						SectionRow("Mes médias", HomeStore.views, key = { "v-${it.id}" }) { _, view ->
-							LandscapeCard(
-								item = view,
-								focusKey = "v-${view.id}",
-								width = 190.dp,
-								onFocused = { scope.launch { listState.animateScrollToItem(rowIndex) } },
-								onClick = { nav.open(view) },
-							)
-						}
-					}
+				}
+
+				if (rows.isEmpty()) {
+					T(
+						"Rien en cours pour le moment. Tes bibliothèques sont dans la barre du haut.",
+						color = Abyss.TextDim,
+						modifier = Modifier.padding(start = 48.dp, top = 24.dp),
+					)
 				}
 
 				LazyColumn(
