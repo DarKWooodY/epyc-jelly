@@ -20,13 +20,13 @@ enum class AmbientMode { OFF, MUSIC, VIDEO }
 object Settings {
 	private lateinit var prefs: SharedPreferences
 
+	/** Quality ceilings, in kilobits per second. Above the ceiling the server converts the video. */
 	val bitrateChoices = listOf(
-		Choice(200, "Maximale"),
-		Choice(80, "4K · 80 Mb/s"),
-		Choice(40, "4K · 40 Mb/s"),
-		Choice(20, "1080p · 20 Mb/s"),
-		Choice(10, "1080p · 10 Mb/s"),
-		Choice(4, "720p · 4 Mb/s"),
+		Choice(200_000, "Maximale"),
+		Choice(40_000, "4K"),
+		Choice(10_000, "1080p"),
+		Choice(4_000, "720p"),
+		Choice(1_500, "480p"),
 	)
 	val audioChoices = listOf(
 		Choice("", "Choix du serveur"),
@@ -63,7 +63,7 @@ object Settings {
 		Choice(AmbientMode.OFF, "Désactivée"),
 	)
 
-	var maxBitrateMbps by mutableStateOf(200)
+	var maxBitrateKbps by mutableStateOf(200_000)
 		private set
 	var audioLanguage by mutableStateOf("")
 		private set
@@ -84,7 +84,7 @@ object Settings {
 
 	fun init(context: Context) {
 		prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-		maxBitrateMbps = prefs.getInt("max_bitrate", 200)
+		maxBitrateKbps = prefs.getInt("max_bitrate_kbps", 200_000)
 		audioLanguage = prefs.getString("audio_language", "").orEmpty()
 		subtitleLanguage = prefs.getString("subtitle_language", "").orEmpty()
 		subtitleSize = prefs.getFloat("subtitle_size", 0.046f)
@@ -95,7 +95,7 @@ object Settings {
 		matchFrameRate = prefs.getBoolean("match_frame_rate", true)
 	}
 
-	fun saveMaxBitrate(value: Int) { maxBitrateMbps = value; prefs.edit().putInt("max_bitrate", value).apply() }
+	fun saveMaxBitrate(value: Int) { maxBitrateKbps = value; prefs.edit().putInt("max_bitrate_kbps", value).apply() }
 	fun saveAudioLanguage(value: String) { audioLanguage = value; prefs.edit().putString("audio_language", value).apply() }
 	fun saveSubtitleLanguage(value: String) { subtitleLanguage = value; prefs.edit().putString("subtitle_language", value).apply() }
 	fun saveSubtitleSize(value: Float) { subtitleSize = value; prefs.edit().putFloat("subtitle_size", value).apply() }

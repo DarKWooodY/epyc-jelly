@@ -181,8 +181,8 @@ fun ProfileScreen() {
 				}
 				item { SectionTitle("Lecture") }
 				item {
-					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateMbps), autoFocus = true) {
-						picker = Picker("Qualité maximale", Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateMbps))
+					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps), autoFocus = true) {
+						picker = Picker("Qualité maximale", Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps))
 					}
 				}
 				item {

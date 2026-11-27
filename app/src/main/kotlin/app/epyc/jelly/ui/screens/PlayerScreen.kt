@@ -3,6 +3,7 @@ package app.epyc.jelly.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.HighQuality
 import app.epyc.jelly.data.codecLabel
 import app.epyc.jelly.data.dynamicRangeLabel
 import app.epyc.jelly.data.resolutionLabel
@@ -112,7 +113,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaStream
 import java.util.UUID
 
-private enum class Panel { None, Audio, Subtitles, Info }
+private enum class Panel { None, Audio, Subtitles, Info, Quality }
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -213,7 +214,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 	}
 
 	BackHandler(enabled = panel != Panel.None || (overlayVisible && controller.playing)) {
-		if (panel != Panel.None) panel = Panel.None else overlayVisible = false
+		// One press goes straight back to the picture, whether a panel is open or only the controls
+		panel = Panel.None
+		overlayVisible = false
 	}
 
 	Box(
@@ -377,20 +380,29 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 						)
 						PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
 						Spacer(Modifier.weight(1f))
+						// On a phone the labels would not fit: the buttons keep their icon only
+						val compactBar = LocalLayout.current.compact || !LocalLayout.current.tv
+						fun label(text: String) = if (compactBar) "" else text
 						PillButton(
-							text = if (controller.transcoding) "Transcodage" else "Direct",
+							text = label(if (controller.transcoding) "Transcodage" else "Direct"),
 							icon = Icons.Rounded.Info,
 							prominent = controller.transcoding,
 							onClick = { panel = Panel.Info },
 						)
 						if (controller.audioStreams.size > 1) {
-							PillButton("Audio", icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
+							PillButton(label("Audio"), icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
 						}
 						if (controller.subtitleStreams.isNotEmpty()) {
-							PillButton("Sous-titres", icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
+							PillButton(label("Sous-titres"), icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
 						}
+						PillButton(
+							text = Settings.bitrateChoices.firstOrNull { it.value == controller.qualityKbps }?.label ?: "Qualité",
+							icon = Icons.Rounded.HighQuality,
+							prominent = controller.qualityKbps < 200_000,
+							onClick = { panel = Panel.Quality },
+						)
 						if (next != null) {
-							PillButton("Épisode suivant", icon = Icons.Rounded.SkipNext, onClick = { playNext() })
+							PillButton(label("Épisode suivant"), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
 						}
 					}
 				}
@@ -442,7 +454,13 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 			modifier = Modifier.align(Alignment.CenterEnd),
 		) {
 			val audio = panel == Panel.Audio
-			if (panel == Panel.Info) PlaybackInfoPanel(controller) else TrackPanel(
+			if (panel == Panel.Info) PlaybackInfoPanel(controller)
+			else if (panel == Panel.Quality) QualityPanel(controller.qualityKbps) { kbps ->
+				controller.selectQuality(kbps)
+				panel = Panel.None
+				overlayVisible = false
+			}
+			else TrackPanel(
 				title = if (audio) "Audio" else "Sous-titres",
 				streams = if (audio) controller.audioStreams else controller.subtitleStreams,
 				selected = if (audio) controller.audioIndex else controller.subtitleIndex,
@@ -450,6 +468,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
 				onSelect = { index ->
 					if (audio) index?.let(controller::selectAudio) else controller.selectSubtitle(index)
 					panel = Panel.None
+					overlayVisible = false
 				},
 			)
 		}
@@ -665,5 +684,31 @@ private fun InfoLine(label: String, value: String) {
 	Row {
 		T(label, color = Abyss.TextDim, modifier = Modifier.width(110.dp))
 		T(value.ifEmpty { "—" }, style = Type.BodyStrong, modifier = Modifier.weight(1f))
+	}
+}
+
+/** Picture quality on the fly: a ceiling below the file's own quality makes the server convert it. */
+@Composable
+private fun QualityPanel(currentKbps: Int, onSelect: (Int) -> Unit) {
+	Column(
+		modifier = Modifier
+			.padding(end = 32.dp)
+			.width(340.dp)
+			.glassPanel()
+			.background(Abyss.Scrim)
+			.padding(vertical = 18.dp),
+	) {
+		T("Qualité", style = Type.Title, modifier = Modifier.padding(start = 24.dp))
+		T(
+			"« Maximale » lit le fichier d'origine. Les autres font convertir la vidéo par le serveur.",
+			style = Type.Label,
+			color = Abyss.TextDim,
+			modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 8.dp),
+		)
+		Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			Settings.bitrateChoices.forEach { choice ->
+				TrackRow(choice.label, selected = choice.value == currentKbps, autoFocus = choice.value == currentKbps) { onSelect(choice.value) }
+			}
+		}
 	}
 }

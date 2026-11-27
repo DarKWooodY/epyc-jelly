@@ -10,7 +10,7 @@ import org.jellyfin.sdk.model.api.DeviceProfile
  */
 fun createEpycDeviceProfile(
 	context: Context,
-	maxBitrateMbps: Int = 200,
+	maxBitrate: Int = 200_000_000,
 	downMixAudio: Boolean = false,
 	assDirectPlay: Boolean = true,
 	pgsDirectPlay: Boolean = true,
@@ -20,7 +20,7 @@ fun createEpycDeviceProfile(
 
 	return createDeviceProfile(
 		mediaTest = mediaTest,
-		maxBitrate = maxBitrateMbps * 1_000_000,
+		maxBitrate = maxBitrate,
 		isAC3PrefEnabled = audio(MimeTypes.AUDIO_AC3),
 		isEAC3PrefEnabled = audio(MimeTypes.AUDIO_E_AC3),
 		isDTSPrefEnabled = audio(MimeTypes.AUDIO_DTS),

@@ -138,6 +138,10 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 	var transcodeInfo by mutableStateOf<TranscodeInfo?>(null)
 		private set
 
+	/** Quality ceiling of this playback in kb/s: starts from the setting, the viewer can change it on the fly. */
+	var qualityKbps by mutableStateOf(Settings.maxBitrateKbps)
+		private set
+
 	/** Frame rate of the video, used to match the refresh rate of the screen. */
 	var frameRate by mutableStateOf<Float?>(null)
 		private set
@@ -224,8 +228,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 			itemId = target.id,
 			data = PlaybackInfoDto(
 				userId = Jelly.session.value?.userId,
-				deviceProfile = createEpycDeviceProfile(appContext, maxBitrateMbps = Settings.maxBitrateMbps),
-				maxStreamingBitrate = Settings.maxBitrateMbps * 1_000_000,
+				deviceProfile = createEpycDeviceProfile(appContext, maxBitrate = qualityKbps * 1000),
+				maxStreamingBitrate = qualityKbps * 1000,
 				mediaSourceId = source?.id,
 				audioStreamIndex = audio,
 				subtitleStreamIndex = subtitle,
@@ -361,6 +365,12 @@ class PlayerController(context: Context, private val scope: CoroutineScope) {
 
 		val built = params.build()
 		if (built != exo.trackSelectionParameters) exo.trackSelectionParameters = built
+	}
+
+	fun selectQuality(kbps: Int) {
+		if (kbps == qualityKbps) return
+		qualityKbps = kbps
+		reselect(audio = audioIndex, subtitle = subtitleIndex ?: -1)
 	}
 
 	fun selectAudio(index: Int) = reselect(audio = index, subtitle = subtitleIndex ?: -1)
