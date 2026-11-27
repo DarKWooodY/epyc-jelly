@@ -428,6 +428,7 @@ private fun mutableFocusFlag() = androidx.compose.runtime.mutableStateOf(false)
 
 /** Titled horizontal list. Vertical padding leaves room for the focused card to grow without clipping. */
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun <I> SectionRow(
 	title: String,
 	items: List<I>,
@@ -439,12 +440,22 @@ fun <I> SectionRow(
 		ContentColor(Abyss.Text) {
 			T(title, style = Type.Section, modifier = Modifier.padding(start = Edge, bottom = 2.dp))
 		}
-		LazyRow(
-			contentPadding = PaddingValues(horizontal = Edge, vertical = 12.dp),
-			horizontalArrangement = Arrangement.spacedBy(16.dp),
-		) {
-			items(items.size, key = if (key != null) { index -> key(items[index]) } else null) { index ->
-				card(index, items[index])
+		// With a remote the focused card always settles at the same place, at the left edge: every press
+		// slides the row by exactly one card, instead of the default "just enough to show it" jumps.
+		val pivot = with(androidx.compose.ui.platform.LocalDensity.current) { Edge.toPx() }
+		val pivotSpec = remember(pivot) {
+			object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+				override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = offset - pivot
+			}
+		}
+		androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides pivotSpec) {
+			LazyRow(
+				contentPadding = PaddingValues(horizontal = Edge, vertical = 12.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp),
+			) {
+				items(items.size, key = if (key != null) { index -> key(items[index]) } else null) { index ->
+					card(index, items[index])
+				}
 			}
 		}
 	}
