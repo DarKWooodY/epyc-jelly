@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="432" height="432" viewBox="0 0 432 432">
+  <!-- Adaptive icon foreground (108dp at xxxhdpi). The jar stays inside the 66dp safe zone. -->
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF4D8D" stop-opacity="0.5"/>
+      <stop offset="0.6" stop-color="#C2189B" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#C2189B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="216" cy="226" r="150" fill="url(#glow)"/>
+  <image href="logo.png" x="46" y="38" width="340" height="340"/>
+</svg>

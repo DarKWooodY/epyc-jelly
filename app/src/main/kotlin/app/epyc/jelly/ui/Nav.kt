@@ -1,0 +1,101 @@
+package app.epyc.jelly.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import app.epyc.jelly.ui.components.FocusMemory
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import java.util.UUID
+
+sealed interface GridSource {
+	val title: String
+
+	/** A library (user view). */
+	data class Library(val view: BaseItemDto) : GridSource {
+		override val title get() = view.name.orEmpty()
+	}
+
+	/** Direct children of a folder, collection or playlist. */
+	data class Children(val parent: BaseItemDto) : GridSource {
+		override val title get() = parent.name.orEmpty()
+	}
+
+	/** Everything a person took part in. */
+	data class Person(val id: UUID, val name: String) : GridSource {
+		override val title get() = name
+	}
+}
+
+sealed interface Screen {
+	data object Home : Screen
+	data object Search : Screen
+	data object Profile : Screen
+	data class Grid(val source: GridSource) : Screen
+	data class Details(val id: UUID) : Screen
+	data class Player(val itemId: UUID, val fromStart: Boolean = false) : Screen
+}
+
+class Entry(val screen: Screen) {
+	val id: Int = nextId++
+	val focus = FocusMemory()
+
+	private companion object {
+		var nextId = 0
+	}
+}
+
+class Navigator {
+	val stack = mutableStateListOf(Entry(Screen.Home))
+	val current: Entry get() = stack.last()
+	var onRemoved: (Entry) -> Unit = {}
+
+	/** Title whose options menu is open, if any. */
+	var menuItem by mutableStateOf<BaseItemDto?>(null)
+
+	fun push(screen: Screen) {
+		stack.add(Entry(screen))
+	}
+
+	/** Replaces the current screen, used to chain from one player to the next. */
+	fun replace(screen: Screen) {
+		val removed = stack.removeAt(stack.lastIndex)
+		stack.add(Entry(screen))
+		onRemoved(removed)
+	}
+
+	fun pop(): Boolean {
+		if (stack.size <= 1) return false
+		val removed = stack.removeAt(stack.lastIndex)
+		current.focus.restore = true
+		onRemoved(removed)
+		return true
+	}
+
+	fun home() {
+		while (stack.size > 1) onRemoved(stack.removeAt(stack.lastIndex))
+		current.focus.restore = true
+	}
+
+	/** Opens the screen that fits an item best. */
+	fun open(item: BaseItemDto) {
+		when (item.type) {
+			BaseItemKind.SEASON -> push(Screen.Details(item.seriesId ?: item.id))
+			BaseItemKind.BOX_SET,
+			BaseItemKind.FOLDER,
+			BaseItemKind.PLAYLIST,
+			BaseItemKind.PHOTO_ALBUM -> push(Screen.Grid(GridSource.Children(item)))
+			BaseItemKind.COLLECTION_FOLDER,
+			BaseItemKind.USER_VIEW -> push(Screen.Grid(GridSource.Library(item)))
+			else -> push(Screen.Details(item.id))
+		}
+	}
+
+	fun play(item: BaseItemDto, fromStart: Boolean = false) {
+		push(Screen.Player(item.id, fromStart))
+	}
+}
+
+val LocalNav = staticCompositionLocalOf<Navigator> { error("No navigator") }

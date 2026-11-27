@@ -1,0 +1,470 @@
+package app.epyc.jelly.playback
+
+import android.content.Context
+import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import app.epyc.jelly.data.Jelly
+import app.epyc.jelly.data.Repo
+import app.epyc.jelly.data.Settings
+import app.epyc.jelly.data.TranscodeInfo
+import app.epyc.jelly.data.parseTranscodeInfo
+import app.epyc.jelly.data.msToTicks
+import app.epyc.jelly.data.ticksToMs
+import app.epyc.jelly.playback.profile.createEpycDeviceProfile
+import io.github.peerless2012.ass.media.AssHandler
+import io.github.peerless2012.ass.media.factory.AssRenderersFactory
+import io.github.peerless2012.ass.media.kt.withAssMkvSupport
+import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
+import io.github.peerless2012.ass.media.type.AssRenderType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.api.client.extensions.tvShowsApi
+import org.jellyfin.sdk.api.client.extensions.videosApi
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStream
+import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PlayMethod
+import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.PlaybackOrder
+import org.jellyfin.sdk.model.api.PlaybackProgressInfo
+import org.jellyfin.sdk.model.api.PlaybackStartInfo
+import org.jellyfin.sdk.model.api.PlaybackStopInfo
+import org.jellyfin.sdk.model.api.RepeatMode
+import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
+import java.util.UUID
+
+/**
+ * Plays one Jellyfin item with ExoPlayer: negotiates direct play or transcoding with the server,
+ * handles audio / subtitle selection and reports progress so "continue watching" stays accurate.
+ */
+@OptIn(UnstableApi::class)
+class PlayerController(context: Context, private val scope: CoroutineScope) {
+	private val appContext = context.applicationContext
+	private val api get() = Jelly.api
+
+	// Styled (ASS) subtitles keep their look through libass. When the viewer asked for a background
+	// behind subtitles, legibility wins: they are rendered as plain text like every other format.
+	val assHandler: AssHandler? =
+		if (Settings.subtitleBackground == "outline") AssHandler(AssRenderType.OVERLAY_OPEN_GL) else null
+
+	val exo: ExoPlayer = run {
+		val http = DefaultHttpDataSource.Factory()
+			.setAllowCrossProtocolRedirects(true)
+			.setConnectTimeoutMs(15_000)
+			.setReadTimeoutMs(45_000)
+			.setDefaultRequestProperties(mapOf("Authorization" to Jelly.authorizationHeader()))
+		val dataSourceFactory = DefaultDataSource.Factory(appContext, http)
+
+		val extractors = DefaultExtractorsFactory().apply {
+			setConstantBitrateSeekingEnabled(true)
+		}
+		val mediaSourceFactory = if (assHandler != null) {
+			val assParserFactory = AssSubtitleParserFactory(assHandler)
+			DefaultMediaSourceFactory(dataSourceFactory, extractors.withAssMkvSupport(assParserFactory, assHandler)).apply {
+				setSubtitleParserFactory(assParserFactory)
+			}
+		} else {
+			DefaultMediaSourceFactory(dataSourceFactory, extractors)
+		}
+
+		val renderers = DefaultRenderersFactory(appContext).apply {
+			setEnableDecoderFallback(true)
+			setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+		}
+
+		ExoPlayer.Builder(appContext)
+			.setRenderersFactory(if (assHandler != null) AssRenderersFactory(assHandler, renderers) else renderers)
+			.setMediaSourceFactory(mediaSourceFactory)
+			.setAudioAttributes(
+				AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
+				true,
+			)
+			.setSeekBackIncrementMs(10_000)
+			.setSeekForwardIncrementMs(30_000)
+			.build()
+			.also { assHandler?.init(it) }
+	}
+
+	var item by mutableStateOf<BaseItemDto?>(null)
+		private set
+	var nextEpisode by mutableStateOf<BaseItemDto?>(null)
+		private set
+	var loading by mutableStateOf(true)
+		private set
+	var error by mutableStateOf<String?>(null)
+		private set
+	var playing by mutableStateOf(false)
+		private set
+	var buffering by mutableStateOf(false)
+		private set
+	var ended by mutableStateOf(false)
+		private set
+	var transcoding by mutableStateOf(false)
+		private set
+
+	/** The file being played, as described by the server. */
+	var media by mutableStateOf<MediaSourceInfo?>(null)
+		private set
+
+	/** Why the server converts the title, null when the file is played as is. */
+	var transcodeInfo by mutableStateOf<TranscodeInfo?>(null)
+		private set
+
+	/** Frame rate of the video, used to match the refresh rate of the screen. */
+	var frameRate by mutableStateOf<Float?>(null)
+		private set
+	var segments by mutableStateOf<List<MediaSegmentDto>>(emptyList())
+		private set
+
+	var audioStreams by mutableStateOf<List<MediaStream>>(emptyList())
+		private set
+	var subtitleStreams by mutableStateOf<List<MediaStream>>(emptyList())
+		private set
+	var audioIndex by mutableStateOf<Int?>(null)
+		private set
+
+	/** Jellyfin stream index of the active subtitles, null when off. */
+	var subtitleIndex by mutableStateOf<Int?>(null)
+		private set
+
+	private var source: MediaSourceInfo? = null
+	private var playSessionId: String? = null
+	private var currentUrl: String? = null
+	private var startReported = false
+	private var progressJob: Job? = null
+
+	init {
+		exo.addListener(object : Player.Listener {
+			override fun onIsPlayingChanged(isPlaying: Boolean) {
+				playing = isPlaying
+				reportProgress()
+			}
+
+			override fun onPlaybackStateChanged(playbackState: Int) {
+				buffering = playbackState == Player.STATE_BUFFERING
+				if (playbackState == Player.STATE_READY) {
+					loading = false
+					if (!startReported) reportStart()
+				}
+				if (playbackState == Player.STATE_ENDED) ended = true
+			}
+
+			override fun onTracksChanged(tracks: Tracks) = applyTrackSelection()
+
+			override fun onPlayerError(playbackError: PlaybackException) {
+				loading = false
+				error = "Lecture impossible (${playbackError.errorCodeName})."
+			}
+		})
+	}
+
+	fun start(itemId: UUID, fromStart: Boolean) {
+		scope.launch {
+			try {
+				val loaded = Repo.item(itemId)
+				item = loaded
+				val startMs = if (fromStart) 0L else loaded.userData?.playbackPositionTicks?.ticksToMs ?: 0L
+				prepare(loaded, startMs, audio = null, subtitle = null, keepDefaults = true)
+
+				launch {
+					segments = runCatching { api.mediaSegmentsApi.getItemSegments(itemId = loaded.id).content.items }
+						.getOrDefault(emptyList())
+				}
+				launch { nextEpisode = findNextEpisode(loaded) }
+			} catch (err: Exception) {
+				loading = false
+				error = err.message ?: "Lecture impossible."
+			}
+		}
+	}
+
+	private suspend fun findNextEpisode(current: BaseItemDto): BaseItemDto? {
+		val seriesId = current.seriesId
+		if (current.type != BaseItemKind.EPISODE || seriesId == null) return null
+		return runCatching {
+			api.tvShowsApi.getEpisodes(seriesId = seriesId, startItemId = current.id, limit = 2)
+				.content.items.firstOrNull { it.id != current.id }
+		}.getOrNull()
+	}
+
+	/**
+	 * Asks the server how to play [target] with the wanted streams. When the answer is the stream that
+	 * is already playing only the track selection changes, otherwise playback restarts at [positionMs].
+	 */
+	private suspend fun prepare(target: BaseItemDto, positionMs: Long, audio: Int?, subtitle: Int?, keepDefaults: Boolean) {
+		val info = api.mediaInfoApi.getPostedPlaybackInfo(
+			itemId = target.id,
+			data = PlaybackInfoDto(
+				userId = Jelly.session.value?.userId,
+				deviceProfile = createEpycDeviceProfile(appContext, maxBitrateMbps = Settings.maxBitrateMbps),
+				maxStreamingBitrate = Settings.maxBitrateMbps * 1_000_000,
+				mediaSourceId = source?.id,
+				audioStreamIndex = audio,
+				subtitleStreamIndex = subtitle,
+				enableDirectPlay = true,
+				enableDirectStream = true,
+				enableTranscoding = true,
+				allowVideoStreamCopy = true,
+				allowAudioStreamCopy = true,
+				autoOpenLiveStream = true,
+			),
+		).content
+		val media = info.mediaSources.firstOrNull() ?: throw IllegalStateException("Aucune source lisible pour ce titre.")
+
+		val transcodingUrl = media.transcodingUrl
+		val url = when {
+			media.supportsDirectPlay -> api.videosApi.getVideoStreamUrl(
+				itemId = target.id,
+				container = media.container,
+				mediaSourceId = media.id,
+				static = true,
+				tag = media.eTag,
+				liveStreamId = media.liveStreamId,
+			)
+			transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
+			else -> throw IllegalStateException("Le serveur ne propose aucun flux compatible.")
+		}
+
+		source = media
+		playSessionId = info.playSessionId
+		transcoding = !media.supportsDirectPlay
+		this.media = media
+		transcodeInfo = if (transcoding) parseTranscodeInfo(transcodingUrl) else null
+		val streams = media.mediaStreams.orEmpty()
+		audioStreams = streams.filter { it.type == MediaStreamType.AUDIO }
+		subtitleStreams = streams.filter { it.type == MediaStreamType.SUBTITLE }
+		frameRate = streams.firstOrNull { it.type == MediaStreamType.VIDEO }?.let { it.realFrameRate ?: it.averageFrameRate }
+		if (keepDefaults) {
+			val serverAudio = media.defaultAudioStreamIndex
+			val serverSubtitle = media.defaultSubtitleStreamIndex?.takeIf { it >= 0 }
+			// Language preferences of this device win over the server's pick. The server is asked again
+			// with them, since the choice can change how the title has to be played.
+			val wantedAudio = Settings.preferredAudio(audioStreams) ?: serverAudio
+			val wantedSubtitle = when (val preferred = Settings.preferredSubtitle(subtitleStreams)) {
+				null -> serverSubtitle
+				-1 -> null
+				else -> preferred
+			}
+			if (wantedAudio != serverAudio || wantedSubtitle != serverSubtitle) {
+				return prepare(target, positionMs, wantedAudio, wantedSubtitle ?: -1, keepDefaults = false)
+			}
+			audioIndex = serverAudio
+			subtitleIndex = serverSubtitle
+		} else {
+			audioIndex = audio
+			subtitleIndex = subtitle?.takeIf { it >= 0 }
+		}
+
+		// Subtitles that live outside of the video file are attached to the media item
+		val external = subtitleStreams.firstOrNull {
+			it.index == subtitleIndex && it.deliveryMethod == SubtitleDeliveryMethod.EXTERNAL && it.deliveryUrl != null
+		}
+		val playbackKey = url + "|" + external?.index
+		if (playbackKey == currentUrl) {
+			applyTrackSelection()
+			return
+		}
+		currentUrl = playbackKey
+
+		val mediaItem = MediaItem.Builder().setUri(url).apply {
+			if (external != null) {
+				setSubtitleConfigurations(
+					listOf(
+						MediaItem.SubtitleConfiguration.Builder(
+							android.net.Uri.parse(api.createUrl(external.deliveryUrl!!, ignorePathParameters = true))
+						)
+							.setId("ext-${external.index}")
+							.setMimeType(subtitleMimeType(external.codec))
+							.setLanguage(external.language)
+							.setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+							.build()
+					)
+				)
+			}
+		}.build()
+
+		ended = false
+		exo.setMediaItem(mediaItem, positionMs)
+		exo.prepare()
+		exo.playWhenReady = true
+	}
+
+	private fun subtitleMimeType(codec: String?) = when (codec?.lowercase()) {
+		"vtt", "webvtt" -> MimeTypes.TEXT_VTT
+		"ass", "ssa" -> MimeTypes.TEXT_SSA
+		"ttml" -> MimeTypes.APPLICATION_TTML
+		else -> MimeTypes.APPLICATION_SUBRIP
+	}
+
+	/** Maps the Jellyfin stream choice onto the tracks ExoPlayer found in the stream. */
+	private fun applyTrackSelection() {
+		val groups = exo.currentTracks.groups
+		if (groups.isEmpty()) return
+		val params = exo.trackSelectionParameters.buildUpon()
+			.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+			.clearOverridesOfType(C.TRACK_TYPE_TEXT)
+
+		// Audio: when transcoding the server already delivers only the chosen language
+		if (!transcoding) {
+			val position = audioStreams.indexOfFirst { it.index == audioIndex }
+			groups.filter { it.type == C.TRACK_TYPE_AUDIO }.getOrNull(position)?.let {
+				params.addOverride(TrackSelectionOverride(it.mediaTrackGroup, 0))
+			}
+		}
+
+		val wanted = subtitleStreams.firstOrNull { it.index == subtitleIndex }
+		val textGroups = groups.filter { it.type == C.TRACK_TYPE_TEXT }
+		if (wanted == null || wanted.deliveryMethod == SubtitleDeliveryMethod.ENCODE) {
+			// Off, or burned into the picture by the server
+			params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+		} else {
+			params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+			fun Tracks.Group.isSideLoaded() = getTrackFormat(0).id?.contains("ext-") == true
+			val group = when {
+				wanted.deliveryMethod == SubtitleDeliveryMethod.EXTERNAL -> textGroups.firstOrNull { it.isSideLoaded() }
+				transcoding -> textGroups.firstOrNull()
+				else -> {
+					val embedded = subtitleStreams.filter { !it.isExternal }
+					textGroups.filterNot { it.isSideLoaded() }.getOrNull(embedded.indexOfFirst { it.index == wanted.index })
+				}
+			}
+			group?.let { params.addOverride(TrackSelectionOverride(it.mediaTrackGroup, 0)) }
+		}
+
+		val built = params.build()
+		if (built != exo.trackSelectionParameters) exo.trackSelectionParameters = built
+	}
+
+	fun selectAudio(index: Int) = reselect(audio = index, subtitle = subtitleIndex ?: -1)
+
+	fun selectSubtitle(index: Int?) = reselect(audio = audioIndex, subtitle = index ?: -1)
+
+	private fun reselect(audio: Int?, subtitle: Int) {
+		val target = item ?: return
+		val position = exo.currentPosition
+		scope.launch {
+			runCatching { prepare(target, position, audio, subtitle, keepDefaults = false) }
+				.onFailure { error = it.message ?: "Changement de piste impossible." }
+		}
+	}
+
+	fun togglePlay() {
+		if (exo.playbackState == Player.STATE_ENDED) exo.seekTo(0)
+		exo.playWhenReady = !exo.playWhenReady
+	}
+
+	fun seekBy(deltaMs: Long) {
+		val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE
+		exo.seekTo((exo.currentPosition + deltaMs).coerceIn(0, duration))
+	}
+
+	fun seekTo(positionMs: Long) = exo.seekTo(positionMs.coerceAtLeast(0))
+
+	// region Reporting
+
+	private fun reportStart() {
+		val current = item ?: return
+		startReported = true
+		scope.launch {
+			runCatching {
+				api.playStateApi.reportPlaybackStart(
+					PlaybackStartInfo(
+						itemId = current.id,
+						mediaSourceId = source?.id,
+						playSessionId = playSessionId,
+						audioStreamIndex = audioIndex,
+						subtitleStreamIndex = subtitleIndex,
+						positionTicks = exo.currentPosition.msToTicks,
+						canSeek = true,
+						isPaused = false,
+						isMuted = false,
+						playMethod = playMethod(),
+						repeatMode = RepeatMode.REPEAT_NONE,
+						playbackOrder = PlaybackOrder.DEFAULT,
+					)
+				)
+			}
+		}
+		progressJob?.cancel()
+		progressJob = scope.launch {
+			while (isActive) {
+				delay(10_000)
+				reportProgress()
+			}
+		}
+	}
+
+	private fun playMethod() = when {
+		source?.supportsDirectPlay == true -> PlayMethod.DIRECT_PLAY
+		source?.supportsDirectStream == true -> PlayMethod.DIRECT_STREAM
+		else -> PlayMethod.TRANSCODE
+	}
+
+	private fun reportProgress() {
+		val current = item ?: return
+		if (!startReported) return
+		val info = PlaybackProgressInfo(
+			itemId = current.id,
+			mediaSourceId = source?.id,
+			playSessionId = playSessionId,
+			audioStreamIndex = audioIndex,
+			subtitleStreamIndex = subtitleIndex,
+			positionTicks = exo.currentPosition.msToTicks,
+			canSeek = true,
+			isPaused = !exo.isPlaying,
+			isMuted = false,
+			playMethod = playMethod(),
+			repeatMode = RepeatMode.REPEAT_NONE,
+			playbackOrder = PlaybackOrder.DEFAULT,
+		)
+		scope.launch { runCatching { api.playStateApi.reportPlaybackProgress(info) } }
+	}
+
+	/** Stops playback and tells the server where we stopped. Safe to call when the screen goes away. */
+	@kotlin.OptIn(kotlinx.coroutines.DelicateCoroutinesApi::class)
+	fun release() {
+		progressJob?.cancel()
+		val current = item
+		val info = if (current != null && startReported) PlaybackStopInfo(
+			itemId = current.id,
+			mediaSourceId = source?.id,
+			playSessionId = playSessionId,
+			positionTicks = exo.currentPosition.msToTicks,
+			failed = false,
+		) else null
+		exo.release()
+		if (info != null) GlobalScope.launch(Dispatchers.IO) {
+			runCatching { api.playStateApi.reportPlaybackStopped(info) }
+		}
+	}
+
+	// endregion
+}

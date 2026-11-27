@@ -1,0 +1,315 @@
+package app.epyc.jelly.ui.screens
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import app.epyc.jelly.data.Img
+import app.epyc.jelly.data.Jelly
+import app.epyc.jelly.data.Repo
+import app.epyc.jelly.data.episodeCode
+import app.epyc.jelly.data.formatRuntime
+import app.epyc.jelly.data.remainingLabel
+import app.epyc.jelly.ui.GridSource
+import app.epyc.jelly.ui.LocalNav
+import app.epyc.jelly.ui.Screen
+import app.epyc.jelly.ui.components.DynamicBackdrop
+import app.epyc.jelly.ui.components.LandscapeCard
+import app.epyc.jelly.ui.components.MediaBadgeRow
+import app.epyc.jelly.ui.components.MetaPill
+import app.epyc.jelly.ui.components.NetImage
+import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.components.PosterCard
+import app.epyc.jelly.ui.components.RoundIconButton
+import app.epyc.jelly.ui.components.SectionRow
+import app.epyc.jelly.ui.components.SkeletonRow
+import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.T
+import app.epyc.jelly.ui.theme.Type
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import java.util.UUID
+
+/** Home content kept in memory so coming back from a title is instant; refreshed on every visit. */
+object HomeStore {
+	var views by mutableStateOf<List<BaseItemDto>>(emptyList())
+		private set
+	var continueWatching by mutableStateOf<List<BaseItemDto>>(emptyList())
+		private set
+	val latest = mutableStateMapOf<UUID, List<BaseItemDto>>()
+	var loaded by mutableStateOf(false)
+		private set
+	var error by mutableStateOf<String?>(null)
+		private set
+
+	private val latestTypes = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS, null)
+
+	suspend fun refresh() {
+		try {
+			coroutineScope {
+				val viewsJob = async { Repo.views() }
+				val continueJob = async { Repo.continueWatching() }
+				views = viewsJob.await()
+				continueWatching = continueJob.await()
+				views
+					.filter { it.collectionType in latestTypes || it.collectionType == CollectionType.HOMEVIDEOS }
+					.map { view -> async { view.id to runCatching { Repo.latest(view.id) }.getOrDefault(emptyList()) } }
+					.awaitAll()
+					.forEach { (id, items) -> latest[id] = items }
+			}
+			error = null
+		} catch (err: Exception) {
+			if (!loaded) error = err.message ?: "Serveur injoignable"
+		}
+		loaded = true
+	}
+
+	fun clear() {
+		views = emptyList()
+		continueWatching = emptyList()
+		latest.clear()
+		loaded = false
+		error = null
+	}
+}
+
+@Composable
+fun HomeScreen() {
+	val nav = LocalNav.current
+	val scope = rememberCoroutineScope()
+	LaunchedEffect(Unit) { HomeStore.refresh() }
+
+	var highlighted by remember { mutableStateOf<BaseItemDto?>(null) }
+	val fallback = HomeStore.continueWatching.firstOrNull()
+		?: HomeStore.views.firstNotNullOfOrNull { HomeStore.latest[it.id]?.firstOrNull() }
+	val hero = highlighted ?: fallback
+
+	val listState = rememberLazyListState()
+
+	Box(Modifier.fillMaxSize()) {
+		DynamicBackdrop(hero)
+
+		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+			TopBar(selected = null)
+			HeroInfo(hero, Modifier.padding(start = 48.dp, top = 2.dp).height(188.dp))
+
+			if (!HomeStore.loaded) {
+				SkeletonRow(Modifier.padding(top = 12.dp))
+			} else if (HomeStore.error != null) {
+				Column(Modifier.padding(48.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+					T("Impossible de charger l'accueil", style = Type.Title)
+					T(HomeStore.error.orEmpty(), color = Abyss.TextDim)
+					PillButton("Réessayer", onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
+				}
+			} else {
+				// Rows are built as a list so each one knows its position: focusing a card brings its row
+				// right under the hero, like a carousel of shelves.
+				val rows = buildList<@Composable (Int) -> Unit> {
+					if (HomeStore.continueWatching.isNotEmpty()) add { rowIndex ->
+						SectionRow("Continuer à regarder", HomeStore.continueWatching, key = { "cw-${it.id}" }) { index, item ->
+							LandscapeCard(
+								item = item,
+								focusKey = "cw-${item.id}",
+								autoFocus = index == 0,
+								badge = if (item.userData?.playbackPositionTicks == 0L && item.type == BaseItemKind.EPISODE) "À SUIVRE" else null,
+								onFocused = {
+									highlighted = item
+									scope.launch { listState.animateScrollToItem(rowIndex) }
+								},
+								onClick = { nav.play(item) },
+							)
+						}
+					}
+					HomeStore.views.forEach { view ->
+						val items = HomeStore.latest[view.id].orEmpty()
+						if (items.isNotEmpty()) add { rowIndex ->
+							SectionRow("Ajouts récents · ${view.name.orEmpty()}", items, key = { "l-${view.id}-${it.id}" }) { index, item ->
+								PosterCard(
+									item = item,
+									focusKey = "l-${view.id}-${item.id}",
+									autoFocus = rowIndex == 0 && index == 0,
+									onFocused = {
+										highlighted = item
+										scope.launch { listState.animateScrollToItem(rowIndex) }
+									},
+									onClick = { nav.open(item) },
+								)
+							}
+						}
+					}
+					if (HomeStore.views.isNotEmpty()) add { rowIndex ->
+						SectionRow("Mes médias", HomeStore.views, key = { "v-${it.id}" }) { _, view ->
+							LandscapeCard(
+								item = view,
+								focusKey = "v-${view.id}",
+								width = 190.dp,
+								onFocused = { scope.launch { listState.animateScrollToItem(rowIndex) } },
+								onClick = { nav.open(view) },
+							)
+						}
+					}
+				}
+
+				LazyColumn(
+					state = listState,
+					contentPadding = PaddingValues(top = 18.dp, bottom = 220.dp),
+					verticalArrangement = Arrangement.spacedBy(10.dp),
+					modifier = Modifier.fillMaxSize(),
+				) {
+					items(rows.size) { index -> rows[index](index) }
+				}
+			}
+		}
+	}
+}
+
+/** Pill tab bar with the libraries, search and the profile button. */
+@Composable
+fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
+	val nav = LocalNav.current
+	val session = Jelly.session.value
+	Row(
+		verticalAlignment = Alignment.CenterVertically,
+		modifier = modifier.fillMaxWidth().padding(start = 36.dp, end = 48.dp, top = 14.dp, bottom = 4.dp),
+	) {
+		LazyRow(
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+			modifier = Modifier.weight(1f),
+		) {
+			item {
+				PillButton("Accueil", onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null)
+			}
+			items(HomeStore.views, key = { it.id }) { view ->
+				PillButton(
+					text = view.name.orEmpty(),
+					onClick = {
+						if (selected != view.id) nav.push(Screen.Grid(GridSource.Library(view)))
+					},
+					focusKey = "tab-${view.id}",
+					prominent = selected == view.id,
+				)
+			}
+		}
+		Spacer(Modifier.width(12.dp))
+		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
+		Spacer(Modifier.width(10.dp))
+		PillButton(
+			text = session?.userName?.take(1)?.uppercase().orEmpty().ifEmpty { "?" },
+			onClick = { nav.push(Screen.Profile) },
+			focusKey = "tab-profile",
+		)
+	}
+}
+
+/** Logo (or title), facts and synopsis of the highlighted title. Animates when the highlight changes. */
+@Composable
+fun HeroInfo(item: BaseItemDto?, modifier: Modifier = Modifier) {
+	AnimatedContent(
+		targetState = item,
+		contentKey = { it?.id },
+		transitionSpec = {
+			(fadeIn(tween(420, delayMillis = 80)) + slideInVertically(tween(420, easing = Abyss.Ease)) { it / 10 }) togetherWith
+				fadeOut(tween(160))
+		},
+		modifier = modifier,
+		label = "hero",
+	) { current ->
+		if (current == null) {
+			Box(Modifier.fillMaxSize())
+		} else {
+			Column(
+				verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+				modifier = Modifier.fillMaxSize().widthIn(max = 460.dp),
+			) {
+				val logo = Img.logo(current)
+				val title = if (current.type == BaseItemKind.EPISODE) current.seriesName ?: current.name.orEmpty() else current.name.orEmpty()
+				if (logo != null) {
+					NetImage(
+						url = logo,
+						contentScale = ContentScale.Fit,
+						alignment = Alignment.BottomStart,
+						modifier = Modifier.width(280.dp).heightIn(max = 78.dp).height(78.dp),
+					)
+				} else {
+					T(title, style = Type.Display, maxLines = 2, modifier = Modifier.widthIn(max = 460.dp))
+				}
+
+				if (current.type == BaseItemKind.EPISODE) {
+					T(
+						listOfNotNull(current.episodeCode(), current.name).joinToString(" — "),
+						style = Type.BodyStrong,
+						maxLines = 1,
+						modifier = Modifier.widthIn(max = 460.dp),
+					)
+				}
+
+				Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+					current.productionYear?.let { MetaPill(it.toString()) }
+					current.officialRating?.takeIf { it.isNotBlank() }?.let { MetaPill(it) }
+					formatRuntime(current.runTimeTicks)?.let { MetaPill(it, Icons.Rounded.Schedule) }
+					current.communityRating?.let { MetaPill("%.1f".format(it), Icons.Rounded.Star) }
+					current.remainingLabel()?.let { T(it, style = Type.Label, color = Abyss.TextDim, modifier = Modifier.padding(start = 4.dp)) }
+				}
+
+				MediaBadgeRow(current)
+
+				current.overview?.takeIf { it.isNotBlank() }?.let {
+					T(it, color = Abyss.TextDim, maxLines = 2, modifier = Modifier.widthIn(max = 460.dp))
+				}
+			}
+		}
+	}
+}
+
+/** Shared frosted panel look. */
+fun Modifier.glassPanel() = this
+	.clip(Abyss.PanelShape)
+	.background(Abyss.Glass)
+	.border(1.dp, Abyss.GlassBorder, Abyss.PanelShape)

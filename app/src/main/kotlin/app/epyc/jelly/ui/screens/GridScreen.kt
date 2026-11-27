@@ -1,0 +1,224 @@
+package app.epyc.jelly.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.layout.Row
+import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.OptionsDialog
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import app.epyc.jelly.data.Repo
+import app.epyc.jelly.ui.GridSource
+import app.epyc.jelly.ui.LocalNav
+import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.components.PosterCard
+import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.T
+import app.epyc.jelly.ui.theme.Type
+import kotlinx.coroutines.delay
+import org.jellyfin.sdk.model.api.BaseItemDto
+
+private const val PAGE_SIZE = 60
+
+/** Poster wall for a library, a folder or a person. Loads more as the end gets close. */
+@Composable
+fun GridScreen(source: GridSource) {
+	val nav = LocalNav.current
+	// Sorting and filtering only apply to libraries; changing one starts the list over
+	var sort by rememberSaveable { mutableStateOf(Repo.LibrarySort.NAME) }
+	var filter by rememberSaveable { mutableStateOf(Repo.LibraryFilter.ALL) }
+	var genre by rememberSaveable { mutableStateOf<String?>(null) }
+	var genres by remember { mutableStateOf<List<String>>(emptyList()) }
+	var picker by remember { mutableStateOf<String?>(null) }
+	val library = (source as? GridSource.Library)?.view
+	LaunchedEffect(library?.id) { if (library != null) genres = Repo.genres(library) }
+
+	val items = remember(source, sort, filter, genre) { mutableStateListOf<BaseItemDto>() }
+	var total by remember(source, sort, filter, genre) { mutableIntStateOf(-1) }
+	var requested by remember(source, sort, filter, genre) { mutableIntStateOf(PAGE_SIZE) }
+	var error by remember(source, sort, filter, genre) { mutableStateOf<String?>(null) }
+
+	LaunchedEffect(source, sort, filter, genre, requested) {
+		if (total in 0..items.size) return@LaunchedEffect
+		runCatching {
+			when (source) {
+				is GridSource.Library -> {
+					val random = sort == Repo.LibrarySort.RANDOM
+					val page = Repo.libraryItems(source.view, items.size, if (random) 120 else PAGE_SIZE, sort, filter, genre)
+					val known = items.mapTo(HashSet()) { it.id }
+					items.addAll(page.items.filter { it.id !in known })
+					// A random order cannot be paged: every request would shuffle again
+					total = if (random) items.size else page.total
+				}
+				is GridSource.Children -> {
+					items.addAll(Repo.children(source.parent.id))
+					total = items.size
+				}
+				is GridSource.Person -> {
+					items.addAll(Repo.byPerson(source.id))
+					total = items.size
+				}
+			}
+		}.onFailure { error = it.message ?: "Chargement impossible" }
+	}
+
+	Box(Modifier.fillMaxSize()) {
+		AuroraBackground()
+		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+			TopBar(selected = (source as? GridSource.Library)?.view?.id)
+			LazyVerticalGrid(
+				columns = GridCells.Adaptive(minSize = 118.dp),
+				state = rememberLazyGridState(),
+				contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 10.dp, bottom = 48.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp),
+				verticalArrangement = Arrangement.spacedBy(18.dp),
+				modifier = Modifier.fillMaxSize(),
+			) {
+				item(span = { GridItemSpan(maxLineSpan) }) {
+					Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+						T(source.title, style = Type.Display)
+						when {
+							error != null -> T(error.orEmpty(), color = Abyss.Heart)
+							total > 0 -> T(if (total > 1) "$total titres" else "1 titre", color = Abyss.TextDim)
+							total == 0 -> T("Rien à afficher ici pour le moment.", color = Abyss.TextDim)
+							else -> T("Chargement…", color = Abyss.TextDim)
+						}
+						if (library != null) {
+							Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
+								PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { picker = "sort" })
+								PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { picker = "filter" })
+								if (genres.isNotEmpty()) {
+									PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { picker = "genre" })
+								}
+							}
+						}
+					}
+				}
+				itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
+					if (index >= items.size - 12 && items.size < total) {
+						LaunchedEffect(items.size) { requested = items.size + PAGE_SIZE }
+					}
+					PosterCard(
+						item = item,
+						width = Dp.Unspecified,
+						focusKey = "g-${item.id}",
+						autoFocus = index == 0,
+						onClick = { nav.open(item) },
+					)
+				}
+			}
+		}
+	}
+
+	when (picker) {
+		"sort" -> OptionsDialog(
+			title = "Trier par",
+			options = Repo.LibrarySort.entries.map { choice ->
+				Option(choice.label, selected = choice == sort) {
+					sort = choice
+					picker = null
+				}
+			},
+			onDismiss = { picker = null },
+		)
+		"filter" -> OptionsDialog(
+			title = "Afficher",
+			options = Repo.LibraryFilter.entries.map { choice ->
+				Option(choice.label, selected = choice == filter) {
+					filter = choice
+					picker = null
+				}
+			},
+			onDismiss = { picker = null },
+		)
+		"genre" -> OptionsDialog(
+			title = "Genre",
+			options = (listOf<String?>(null) + genres).map { choice ->
+				Option(choice ?: "Tous", selected = choice == genre) {
+					genre = choice
+					picker = null
+				}
+			},
+			onDismiss = { picker = null },
+		)
+	}
+}
+
+@Composable
+fun SearchScreen() {
+	val nav = LocalNav.current
+	var query by remember { mutableStateOf("") }
+	var results by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+
+	LaunchedEffect(query) {
+		val term = query.trim()
+		if (term.length < 2) {
+			results = null
+			return@LaunchedEffect
+		}
+		delay(350)
+		results = runCatching { Repo.search(term) }.getOrDefault(emptyList())
+	}
+
+	Box(Modifier.fillMaxSize()) {
+		AuroraBackground()
+		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+			LazyVerticalGrid(
+				columns = GridCells.Adaptive(minSize = 118.dp),
+				contentPadding = PaddingValues(start = 48.dp, end = 48.dp, top = 32.dp, bottom = 48.dp),
+				horizontalArrangement = Arrangement.spacedBy(16.dp),
+				verticalArrangement = Arrangement.spacedBy(18.dp),
+				modifier = Modifier.fillMaxSize(),
+			) {
+				item(span = { GridItemSpan(maxLineSpan) }) {
+					Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
+						T("Recherche", style = Type.Display)
+						GlassTextField(
+							value = query,
+							onValueChange = { query = it },
+							placeholder = "Film, série, épisode…",
+							imeAction = androidx.compose.ui.text.input.ImeAction.Search,
+							modifier = Modifier.fillMaxWidth(0.6f),
+						)
+						when {
+							results == null -> T("Tape au moins deux lettres.", color = Abyss.TextDim)
+							results.orEmpty().isEmpty() -> T("Aucun résultat pour « ${query.trim()} ».", color = Abyss.TextDim)
+						}
+						if (results == null) PillButton("Retour", onClick = { nav.pop() })
+					}
+				}
+				itemsIndexed(results.orEmpty(), key = { _, item -> item.id }) { _, item ->
+					PosterCard(
+						item = item,
+						width = Dp.Unspecified,
+						focusKey = "s-${item.id}",
+						onClick = { nav.open(item) },
+					)
+				}
+			}
+		}
+	}
+}

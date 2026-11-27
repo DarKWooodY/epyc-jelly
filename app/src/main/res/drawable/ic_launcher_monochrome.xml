@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Single colour version for Android themed icons -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+	android:width="108dp"
+	android:height="108dp"
+	android:viewportWidth="108"
+	android:viewportHeight="108">
+	<path
+		android:pathData="M41 38 L67 38 C72 40 76 44 76 50 L76 73 C76 79 71 83 65 83 L43 83 C37 83 32 79 32 73 L32 50 C32 44 36 40 41 38 Z"
+		android:strokeColor="#FFFFFFFF"
+		android:strokeWidth="2.6" />
+	<path
+		android:fillColor="#FFFFFFFF"
+		android:pathData="M40 26 L68 26 C69.7 26 71 27.3 71 29 L71 33 C71 34.7 69.7 36 68 36 L40 36 C38.3 36 37 34.7 37 33 L37 29 C37 27.3 38.3 26 40 26 Z" />
+	<path
+		android:fillColor="#FFFFFFFF"
+		android:pathData="M49 57.5 C49 55.6 51 54.5 52.6 55.4 L63.5 61.9 C65.1 62.8 65.1 65.2 63.5 66.1 L52.6 72.6 C51 73.5 49 72.4 49 70.5 Z" />
+	<path
+		android:pathData="M37 51.5 C43 48.5 47 54.5 54 51.5 C61 48.5 65 54.5 71 51.5"
+		android:strokeColor="#FFFFFFFF"
+		android:strokeLineCap="round"
+		android:strokeWidth="2.2" />
+</vector>

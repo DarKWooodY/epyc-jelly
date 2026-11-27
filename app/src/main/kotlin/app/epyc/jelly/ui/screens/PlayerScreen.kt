@@ -1,0 +1,612 @@
+package app.epyc.jelly.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material.icons.rounded.Info
+import app.epyc.jelly.data.codecLabel
+import app.epyc.jelly.data.dynamicRangeLabel
+import app.epyc.jelly.data.resolutionLabel
+import app.epyc.jelly.data.soundLabel
+import app.epyc.jelly.data.languageFlag
+import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Audiotrack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Forward30
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.media3.common.C
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.CaptionStyleCompat
+import androidx.media3.ui.PlayerView
+import app.epyc.jelly.data.Img
+import app.epyc.jelly.data.Settings
+import app.epyc.jelly.data.episodeCode
+import app.epyc.jelly.data.formatClock
+import app.epyc.jelly.data.ticksToMs
+import app.epyc.jelly.playback.PlayerController
+import app.epyc.jelly.ui.LocalNav
+import app.epyc.jelly.ui.Screen
+import app.epyc.jelly.ui.components.Focusable
+import app.epyc.jelly.ui.components.Icon
+import app.epyc.jelly.ui.components.NetImage
+import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.T
+import app.epyc.jelly.ui.theme.Type
+import io.github.peerless2012.ass.media.widget.AssSubtitleView
+import kotlinx.coroutines.delay
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaStream
+import java.util.UUID
+
+private enum class Panel { None, Audio, Subtitles, Info }
+
+@OptIn(UnstableApi::class)
+@Composable
+fun PlayerScreen(itemId: UUID, fromStart: Boolean) {
+	val nav = LocalNav.current
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val controller = remember { PlayerController(context, scope) }
+
+	LaunchedEffect(Unit) { controller.start(itemId, fromStart) }
+	DisposableEffect(Unit) { onDispose { controller.release() } }
+	LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { controller.exo.pause() }
+
+	// Match the refresh rate of the screen to the video (24 images/s films judder on a 60 Hz mode)
+	val activity = LocalActivity.current
+	LaunchedEffect(controller.frameRate) {
+		val fps = controller.frameRate
+		if (Settings.matchFrameRate && fps != null && activity != null) matchRefreshRate(activity, fps)
+	}
+	DisposableEffect(activity) {
+		onDispose { activity?.let { resetRefreshRate(it) } }
+	}
+
+	// Position is polled: ExoPlayer does not push it
+	var position by remember { mutableLongStateOf(0L) }
+	var duration by remember { mutableLongStateOf(0L) }
+	var buffered by remember { mutableLongStateOf(0L) }
+	LaunchedEffect(Unit) {
+		while (true) {
+			position = controller.exo.currentPosition
+			buffered = controller.exo.bufferedPosition
+			duration = controller.exo.duration.takeIf { it != C.TIME_UNSET && it > 0 }
+				?: controller.item?.runTimeTicks?.ticksToMs ?: 0L
+			delay(400)
+		}
+	}
+
+	var overlayVisible by remember { mutableStateOf(true) }
+	var panel by remember { mutableStateOf(Panel.None) }
+	var interaction by remember { mutableIntStateOf(0) }
+	LaunchedEffect(interaction, overlayVisible, controller.playing, panel) {
+		if (overlayVisible && controller.playing && panel == Panel.None) {
+			delay(4500)
+			overlayVisible = false
+		}
+	}
+
+	val rootFocus = remember { FocusRequester() }
+	val playFocus = remember { FocusRequester() }
+	LaunchedEffect(overlayVisible, panel) {
+		if (panel != Panel.None) return@LaunchedEffect
+		delay(60)
+		runCatching { if (overlayVisible) playFocus.requestFocus() else rootFocus.requestFocus() }
+	}
+
+	// The part of the video (intro, recap…) the viewer can jump over right now
+	val skippable = controller.segments.firstOrNull { segment ->
+		(segment.type == MediaSegmentType.INTRO || segment.type == MediaSegmentType.RECAP) &&
+			position >= segment.startTicks.ticksToMs && position < segment.endTicks.ticksToMs - 1000
+	}
+	val next = controller.nextEpisode
+	val outro = controller.segments.firstOrNull { it.type == MediaSegmentType.OUTRO }
+	val nearEnd = duration > 0 && next != null && (
+		position >= duration - 30_000 || (outro != null && position >= outro.startTicks.ticksToMs)
+	)
+
+	fun playNext() {
+		if (next != null) nav.replace(Screen.Player(next.id, fromStart = true)) else nav.pop()
+	}
+	LaunchedEffect(controller.ended) {
+		if (controller.ended) {
+			if (Settings.autoPlayNext) playNext() else nav.pop()
+		}
+	}
+	// Optional: jump over intros and recaps without asking
+	LaunchedEffect(skippable?.startTicks) {
+		if (Settings.autoSkipIntro && skippable != null) controller.seekTo(skippable.endTicks.ticksToMs)
+	}
+
+	BackHandler(enabled = panel != Panel.None || (overlayVisible && controller.playing)) {
+		if (panel != Panel.None) panel = Panel.None else overlayVisible = false
+	}
+
+	Box(
+		Modifier
+			.fillMaxSize()
+			.background(Color.Black)
+			.onPreviewKeyEvent { event ->
+				if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+				interaction++
+				when (event.key) {
+					Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { controller.togglePlay(); overlayVisible = true; true }
+					Key.MediaFastForward -> { controller.seekBy(30_000); overlayVisible = true; true }
+					Key.MediaRewind -> { controller.seekBy(-10_000); overlayVisible = true; true }
+					Key.MediaNext -> { playNext(); true }
+					else -> false
+				}
+			}
+			.focusRequester(rootFocus)
+			.onKeyEvent { event ->
+				// Reached only when nothing in the overlay consumed the key, i.e. the overlay is hidden
+				if (event.type != KeyEventType.KeyDown || overlayVisible) return@onKeyEvent false
+				when (event.key) {
+					Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
+						if (skippable != null) controller.seekTo(skippable.endTicks.ticksToMs)
+						else {
+							controller.togglePlay()
+							overlayVisible = true
+						}
+						true
+					}
+					Key.DirectionLeft -> { controller.seekBy(-10_000); overlayVisible = true; true }
+					Key.DirectionRight -> { controller.seekBy(30_000); overlayVisible = true; true }
+					Key.DirectionUp, Key.DirectionDown -> { overlayVisible = true; true }
+					else -> false
+				}
+			}
+			.focusable()
+			.pointerInput(Unit) {
+				detectTapGestures {
+					overlayVisible = !overlayVisible
+					interaction++
+				}
+			},
+	) {
+		AndroidView(
+			factory = { viewContext ->
+				PlayerView(viewContext).apply {
+					useController = false
+					keepScreenOn = true
+					isFocusable = false
+					setShutterBackgroundColor(android.graphics.Color.BLACK)
+					player = controller.exo
+					subtitleView?.apply {
+						// Clean outlined text instead of the default boxed captions
+						setStyle(
+							CaptionStyleCompat(
+								android.graphics.Color.WHITE,
+								android.graphics.Color.TRANSPARENT,
+								android.graphics.Color.TRANSPARENT,
+								CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+								android.graphics.Color.BLACK,
+								null,
+							)
+						)
+						setFractionalTextSize(0.046f)
+						controller.assHandler?.let { addView(AssSubtitleView(viewContext, it)) }
+					}
+				}
+			},
+			// Subtitles move up while the controls are shown so they never overlap
+			update = { view ->
+				view.subtitleView?.setFractionalTextSize(Settings.subtitleSize)
+				view.subtitleView?.setStyle(captionStyle(Settings.subtitleBackground))
+				// With a background the viewer's style always wins over the one stored in the file
+				view.subtitleView?.setApplyEmbeddedStyles(Settings.subtitleBackground == "outline")
+				view.subtitleView?.setBottomPaddingFraction(if (overlayVisible) 0.25f else 0.07f)
+			},
+			modifier = Modifier.fillMaxSize(),
+		)
+
+		// Loading / error states
+		if (controller.error != null) {
+			Column(
+				horizontalAlignment = Alignment.CenterHorizontally,
+				verticalArrangement = Arrangement.spacedBy(14.dp),
+				modifier = Modifier.align(Alignment.Center).glassPanel().padding(28.dp),
+			) {
+				T(controller.error.orEmpty(), style = Type.Section)
+				PillButton("Retour", onClick = { nav.pop() }, autoFocus = true)
+			}
+		} else if (controller.loading || controller.buffering) {
+			app.epyc.jelly.ui.components.JellyLoader(88.dp, Modifier.align(Alignment.Center))
+		}
+
+		// Controls
+		AnimatedVisibility(
+			visible = overlayVisible && controller.error == null,
+			enter = fadeIn(tween(220)),
+			exit = fadeOut(tween(260)),
+		) {
+			Box(Modifier.fillMaxSize()) {
+				Box(
+					Modifier.fillMaxSize().background(
+						Brush.verticalGradient(
+							0f to Color(0xB3000000),
+							0.28f to Color.Transparent,
+							0.6f to Color.Transparent,
+							1f to Color(0xE6000000),
+						)
+					)
+				)
+
+				val current = controller.item
+				Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 48.dp, top = 32.dp, end = 48.dp)) {
+					if (current != null) {
+						val isEpisode = current.type == BaseItemKind.EPISODE
+						T(if (isEpisode) current.seriesName ?: current.name.orEmpty() else current.name.orEmpty(), style = Type.Title, maxLines = 1)
+						if (isEpisode) {
+							T(listOfNotNull(current.episodeCode(), current.name).joinToString(" — "), color = Abyss.TextDim, maxLines = 1)
+						}
+					}
+				}
+
+				Column(
+					verticalArrangement = Arrangement.spacedBy(10.dp),
+					modifier = Modifier
+						.align(Alignment.BottomCenter)
+						.windowInsetsPadding(WindowInsets.safeDrawing)
+						.padding(start = 48.dp, end = 48.dp, bottom = 30.dp),
+				) {
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+						T(formatClock(position), style = Type.Label)
+						SeekBar(
+							position = position,
+							buffered = buffered,
+							duration = duration,
+							onSeekBy = { controller.seekBy(it) },
+							modifier = Modifier.weight(1f),
+						)
+						T(if (duration > 0) "-" + formatClock(duration - position) else "--:--", style = Type.Label)
+					}
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+						PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })
+						PillButton(
+							text = "",
+							icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+							prominent = true,
+							onClick = { controller.togglePlay() },
+							modifier = Modifier.focusRequester(playFocus),
+						)
+						PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
+						Spacer(Modifier.weight(1f))
+						PillButton(
+							text = if (controller.transcoding) "Transcodage" else "Direct",
+							icon = Icons.Rounded.Info,
+							prominent = controller.transcoding,
+							onClick = { panel = Panel.Info },
+						)
+						if (controller.audioStreams.size > 1) {
+							PillButton("Audio", icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
+						}
+						if (controller.subtitleStreams.isNotEmpty()) {
+							PillButton("Sous-titres", icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
+						}
+						if (next != null) {
+							PillButton("Épisode suivant", icon = Icons.Rounded.SkipNext, onClick = { playNext() })
+						}
+					}
+				}
+			}
+		}
+
+		// Skip intro / recap: reachable with a single press of OK while the controls are hidden
+		AnimatedVisibility(
+			visible = skippable != null && panel == Panel.None,
+			enter = fadeIn() + slideInVertically { it / 2 },
+			exit = fadeOut() + slideOutVertically { it / 2 },
+			modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = if (overlayVisible) 128.dp else 48.dp),
+		) {
+			PillButton(
+				text = if (skippable?.type == MediaSegmentType.RECAP) "Passer le résumé" else "Passer l'intro",
+				icon = Icons.Rounded.SkipNext,
+				prominent = true,
+				onClick = { skippable?.let { controller.seekTo(it.endTicks.ticksToMs) } },
+			)
+		}
+
+		// Up next card near the end of an episode
+		AnimatedVisibility(
+			visible = nearEnd && skippable == null && panel == Panel.None && !overlayVisible,
+			enter = fadeIn() + slideInHorizontally { it / 3 },
+			exit = fadeOut() + slideOutHorizontally { it / 3 },
+			modifier = Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 48.dp),
+		) {
+			if (next != null) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					modifier = Modifier.width(360.dp).glassPanel().background(Abyss.Scrim).padding(10.dp),
+				) {
+					NetImage(Img.landscape(next, 320), Modifier.width(130.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)))
+					Column(Modifier.padding(start = 14.dp)) {
+						T("ÉPISODE SUIVANT", style = Type.Caption, color = Abyss.TextFaint)
+						T(listOfNotNull(next.episodeCode(), next.name).joinToString(" — "), style = Type.BodyStrong, maxLines = 2)
+						if (duration > 0) T("dans ${((duration - position) / 1000).coerceAtLeast(0)} s", style = Type.Label, color = Abyss.TextDim)
+					}
+				}
+			}
+		}
+
+		// Audio / subtitle picker
+		AnimatedVisibility(
+			visible = panel != Panel.None,
+			enter = fadeIn() + slideInHorizontally { it / 2 },
+			exit = fadeOut() + slideOutHorizontally { it / 2 },
+			modifier = Modifier.align(Alignment.CenterEnd),
+		) {
+			val audio = panel == Panel.Audio
+			if (panel == Panel.Info) PlaybackInfoPanel(controller) else TrackPanel(
+				title = if (audio) "Audio" else "Sous-titres",
+				streams = if (audio) controller.audioStreams else controller.subtitleStreams,
+				selected = if (audio) controller.audioIndex else controller.subtitleIndex,
+				allowNone = !audio,
+				onSelect = { index ->
+					if (audio) index?.let(controller::selectAudio) else controller.selectSubtitle(index)
+					panel = Panel.None
+				},
+			)
+		}
+	}
+}
+
+@Composable
+private fun SeekBar(position: Long, buffered: Long, duration: Long, onSeekBy: (Long) -> Unit, modifier: Modifier = Modifier) {
+	val interaction = remember { MutableInteractionSource() }
+	val focused by interaction.collectIsFocusedAsState()
+	val height by animateDpAsState(if (focused) 10.dp else 5.dp, label = "seekHeight")
+	val fill by animateColorAsState(if (focused) Abyss.Accent else Abyss.Accent.copy(alpha = 0.85f), label = "seekFill")
+	val played = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+	val loaded = if (duration > 0) (buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+	Box(
+		contentAlignment = Alignment.CenterStart,
+		modifier = modifier
+			.height(26.dp)
+			.onKeyEvent { event ->
+				if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+				when (event.key) {
+					Key.DirectionLeft -> { onSeekBy(-10_000); true }
+					Key.DirectionRight -> { onSeekBy(30_000); true }
+					else -> false
+				}
+			}
+			.focusable(interactionSource = interaction),
+	) {
+		Box(Modifier.fillMaxWidth().height(height).clip(Abyss.PillShape).background(Abyss.ProgressTrack)) {
+			Box(Modifier.fillMaxHeight().fillMaxWidth(loaded).background(Color(0x40FFFFFF)))
+			Box(Modifier.fillMaxHeight().fillMaxWidth(played).clip(Abyss.PillShape).background(fill))
+		}
+		if (focused) {
+			Row(Modifier.fillMaxWidth()) {
+				if (played > 0f) Spacer(Modifier.weight(played))
+				Box(Modifier.size(18.dp).clip(CircleShape).background(Abyss.Accent))
+				if (played < 1f) Spacer(Modifier.weight(1f - played))
+			}
+		}
+	}
+}
+
+@Composable
+private fun TrackPanel(
+	title: String,
+	streams: List<MediaStream>,
+	selected: Int?,
+	allowNone: Boolean,
+	onSelect: (Int?) -> Unit,
+) {
+	Column(
+		modifier = Modifier
+			.padding(end = 32.dp)
+			.width(340.dp)
+			.fillMaxHeight(0.78f)
+			.glassPanel()
+			.background(Abyss.Scrim)
+			.padding(vertical = 18.dp),
+	) {
+		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
+		LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+			if (allowNone) item {
+				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
+			}
+			items(streams, key = { it.index }) { stream ->
+				TrackRow(
+					label = stream.displayTitle ?: stream.language ?: "Piste ${stream.index}",
+					selected = stream.index == selected,
+					autoFocus = stream.index == selected || (!allowNone && selected == null && stream == streams.first()),
+				) { onSelect(stream.index) }
+			}
+		}
+	}
+}
+
+@Composable
+private fun TrackRow(label: String, selected: Boolean, autoFocus: Boolean, onClick: () -> Unit) {
+	val requester = remember { FocusRequester() }
+	LaunchedEffect(Unit) { if (autoFocus) runCatching { requester.requestFocus() } }
+	Focusable(
+		onClick = onClick,
+		shape = RoundedCornerShape(14.dp),
+		scale = 1.02f,
+		outline = false,
+		modifier = Modifier.fillMaxWidth().focusRequester(requester),
+	) { focused ->
+		val background by animateColorAsState(if (focused) Abyss.Accent else Color.Transparent, tween(160), label = "trackBg")
+		val content = if (focused) Abyss.OnLight else Abyss.Text
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 14.dp, vertical = 11.dp),
+		) {
+			T(label, color = content, maxLines = 2, modifier = Modifier.weight(1f))
+			if (selected) Icon(Icons.Rounded.Check, tint = content, size = 18.dp)
+		}
+	}
+}
+
+private fun captionStyle(background: String) = when (background) {
+	"black" -> CaptionStyleCompat(
+		android.graphics.Color.WHITE, android.graphics.Color.BLACK, android.graphics.Color.TRANSPARENT,
+		CaptionStyleCompat.EDGE_TYPE_NONE, android.graphics.Color.BLACK, null,
+	)
+	"dim" -> CaptionStyleCompat(
+		android.graphics.Color.WHITE, 0xB3000000.toInt(), android.graphics.Color.TRANSPARENT,
+		CaptionStyleCompat.EDGE_TYPE_NONE, android.graphics.Color.BLACK, null,
+	)
+	else -> CaptionStyleCompat(
+		android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+		CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, null,
+	)
+}
+
+/**
+ * Asks the system for the display mode whose refresh rate is the closest multiple of the video's
+ * frame rate, at the current resolution. Does nothing when the current mode is already the best.
+ */
+private fun matchRefreshRate(activity: android.app.Activity, fps: Float) {
+	val display = activity.window.decorView.display ?: return
+	val current = display.mode
+	val best = display.supportedModes
+		.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+		.minWithOrNull(
+			compareBy<android.view.Display.Mode> { mode ->
+				(1..3).minOf { multiple -> kotlin.math.abs(mode.refreshRate - fps * multiple) }
+			}.thenByDescending { it.refreshRate }
+		) ?: return
+	val currentError = (1..3).minOf { kotlin.math.abs(current.refreshRate - fps * it) }
+	val bestError = (1..3).minOf { kotlin.math.abs(best.refreshRate - fps * it) }
+	if (best.modeId == current.modeId || bestError > 0.6f || currentError - bestError < 0.4f) return
+	activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = best.modeId }
+}
+
+private fun resetRefreshRate(activity: android.app.Activity) {
+	if (activity.window.attributes.preferredDisplayModeId == 0) return
+	activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = 0 }
+}
+
+/** Answers "why is this being transcoded?" and shows what is actually being played. */
+@Composable
+private fun PlaybackInfoPanel(controller: PlayerController) {
+	val media = controller.media
+	val streams = media?.mediaStreams.orEmpty()
+	val video = streams.firstOrNull { it.type == org.jellyfin.sdk.model.api.MediaStreamType.VIDEO }
+	val audio = controller.audioStreams.firstOrNull { it.index == controller.audioIndex }
+	val subtitle = controller.subtitleStreams.firstOrNull { it.index == controller.subtitleIndex }
+	val transcode = controller.transcodeInfo
+
+	Column(
+		verticalArrangement = Arrangement.spacedBy(12.dp),
+		modifier = Modifier
+			.padding(end = 32.dp)
+			.width(420.dp)
+			.glassPanel()
+			.background(Abyss.Scrim)
+			.padding(24.dp),
+	) {
+		T(if (transcode == null) "Lecture directe" else "Conversion par le serveur", style = Type.Title)
+		if (transcode == null) {
+			T("Le fichier est lu tel quel, sans perte de qualité.", color = Abyss.TextDim)
+		} else {
+			T(
+				if (transcode.videoConverted) "L'image est réencodée : la qualité dépend du serveur."
+				else "L'image d'origine est conservée ; seuls le son ou le format du fichier sont convertis.",
+				color = Abyss.TextDim,
+			)
+			if (transcode.reasons.isNotEmpty()) {
+				T("POURQUOI", style = Type.Caption, color = Abyss.TextFaint)
+				transcode.reasons.forEach { T("•  $it") }
+			}
+		}
+
+		T("FICHIER", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 4.dp))
+		InfoLine("Format", listOfNotNull(media?.container?.uppercase(), media?.bitrate?.let { "%.1f Mb/s".format(it / 1_000_000f) }).joinToString(" · "))
+		if (video != null) InfoLine(
+			"Image",
+			listOfNotNull(
+				video.codecLabel(), video.resolutionLabel(), video.dynamicRangeLabel() ?: "SDR",
+				controller.frameRate?.let { "%.3f i/s".format(it).replace(",000", "").replace(".000", "") },
+			).joinToString(" · "),
+		)
+		if (audio != null) InfoLine("Son", listOfNotNull(languageFlag(audio.language), audio.codecLabel(), audio.soundLabel()).joinToString(" · "))
+		InfoLine("Sous-titres", subtitle?.let { listOfNotNull(languageFlag(it.language), it.codec?.uppercase()).joinToString(" · ") } ?: "Désactivés")
+	}
+}
+
+@Composable
+private fun InfoLine(label: String, value: String) {
+	Row {
+		T(label, color = Abyss.TextDim, modifier = Modifier.width(110.dp))
+		T(value.ifEmpty { "—" }, style = Type.BodyStrong, modifier = Modifier.weight(1f))
+	}
+}

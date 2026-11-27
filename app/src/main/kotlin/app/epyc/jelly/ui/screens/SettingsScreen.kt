@@ -1,0 +1,321 @@
+package app.epyc.jelly.ui.screens
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.epyc.jelly.BuildConfig
+import app.epyc.jelly.data.Choice
+import app.epyc.jelly.data.Jelly
+import app.epyc.jelly.data.Repo
+import app.epyc.jelly.data.Settings
+import app.epyc.jelly.data.Updater
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.statusBarsPadding
+import app.epyc.jelly.data.displaySubtitle
+import app.epyc.jelly.data.displayTitle
+import app.epyc.jelly.ui.LocalNav
+import app.epyc.jelly.ui.Screen
+import app.epyc.jelly.ui.components.Focusable
+import app.epyc.jelly.ui.components.JellyBrand
+import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.OptionsDialog
+import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.T
+import app.epyc.jelly.ui.theme.Type
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+
+private val playableTypes = setOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO)
+
+/** Options of a title, opened with a long press or the Menu key of the remote. */
+@Composable
+fun ItemMenu(item: BaseItemDto) {
+	val nav = LocalNav.current
+	val scope = rememberCoroutineScope()
+	fun close() {
+		nav.menuItem = null
+	}
+
+	val playable = item.type in playableTypes
+	val resumable = (item.userData?.playbackPositionTicks ?: 0) > 0
+	val played = item.userData?.played == true
+	val favorite = item.userData?.isFavorite == true
+	val seriesId = item.seriesId
+
+	val options = buildList {
+		if (playable) add(Option(if (resumable) "Reprendre" else "Lecture", Icons.Rounded.PlayArrow) {
+			close()
+			nav.play(item)
+		})
+		if (playable && resumable) add(Option("Lire depuis le début", Icons.Rounded.Replay) {
+			close()
+			nav.play(item, fromStart = true)
+		})
+		add(Option("Voir la fiche", Icons.Rounded.Info) {
+			close()
+			nav.open(item)
+		})
+		if (item.type == BaseItemKind.EPISODE && seriesId != null) add(Option("Aller à la série", Icons.Rounded.Tv) {
+			close()
+			nav.push(Screen.Details(seriesId))
+		})
+		add(Option(if (played) "Marquer comme non vu" else "Marquer comme vu", Icons.Rounded.Check) {
+			scope.launch {
+				runCatching { Repo.setPlayed(item.id, !played) }
+				HomeStore.refresh()
+				close()
+			}
+		})
+		add(Option(
+			label = if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+			icon = if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+		) {
+			scope.launch {
+				runCatching { Repo.setFavorite(item.id, !favorite) }
+				HomeStore.refresh()
+				close()
+			}
+		})
+	}
+
+	OptionsDialog(title = item.displayTitle(), subtitle = item.displaySubtitle(), options = options, onDismiss = ::close)
+}
+
+/** Account and preferences. */
+@Composable
+fun ProfileScreen() {
+	val session = Jelly.session.value
+	var picker by remember { mutableStateOf<Picker?>(null) }
+	val scope = rememberCoroutineScope()
+
+	Box(Modifier.fillMaxSize()) {
+		AuroraBackground()
+		Row(
+			horizontalArrangement = Arrangement.spacedBy(28.dp),
+			modifier = Modifier
+				.fillMaxSize()
+				.windowInsetsPadding(WindowInsets.safeDrawing)
+				.padding(horizontal = 48.dp, vertical = 36.dp),
+		) {
+			Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.width(300.dp)) {
+				JellyBrand(logoSize = 104.dp, fontSize = 30.sp)
+				T(session?.userName.orEmpty(), style = Type.Display, maxLines = 1)
+				T(session?.serverName.orEmpty(), color = Abyss.TextDim, maxLines = 1)
+				T(session?.serverUrl.orEmpty(), color = Abyss.TextFaint, style = Type.Label, maxLines = 1)
+				PillButton(
+					text = "Se déconnecter",
+					focusKey = "logout",
+					onClick = {
+						HomeStore.clear()
+						Jelly.logout()
+					},
+				)
+				T("Version ${BuildConfig.VERSION_NAME}", color = Abyss.TextFaint, style = Type.Caption)
+			}
+
+			LazyColumn(
+				verticalArrangement = Arrangement.spacedBy(6.dp),
+				contentPadding = PaddingValues(14.dp),
+				modifier = Modifier.weight(1f).fillMaxHeight().glassPanel(),
+			) {
+				item { SectionTitle("Lecture") }
+				item {
+					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateMbps), autoFocus = true) {
+						picker = Picker("Qualité maximale", Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateMbps))
+					}
+				}
+				item {
+					SettingRow("Langue audio préférée", null, labelOf(Settings.audioChoices, Settings.audioLanguage)) {
+						picker = Picker("Langue audio préférée", Settings.audioChoices.map { it.label to { Settings.saveAudioLanguage(it.value) } }, labelOf(Settings.audioChoices, Settings.audioLanguage))
+					}
+				}
+				item {
+					SettingRow("Épisode suivant automatique", null, if (Settings.autoPlayNext) "Oui" else "Non") {
+						Settings.saveAutoPlayNext(!Settings.autoPlayNext)
+					}
+				}
+				item {
+					SettingRow("Passer les intros automatiquement", "Quand le serveur les a repérées", if (Settings.autoSkipIntro) "Oui" else "Non") {
+						Settings.saveAutoSkipIntro(!Settings.autoSkipIntro)
+					}
+				}
+
+				item {
+					SettingRow("Adapter la fréquence de l'écran", "Supprime les saccades des films en 24 images/s (bref écran noir au lancement)", if (Settings.matchFrameRate) "Oui" else "Non") {
+						Settings.saveMatchFrameRate(!Settings.matchFrameRate)
+					}
+				}
+
+				item { SectionTitle("Sous-titres") }
+				item {
+					SettingRow("Sous-titres préférés", null, labelOf(Settings.subtitleChoices, Settings.subtitleLanguage)) {
+						picker = Picker("Sous-titres préférés", Settings.subtitleChoices.map { it.label to { Settings.saveSubtitleLanguage(it.value) } }, labelOf(Settings.subtitleChoices, Settings.subtitleLanguage))
+					}
+				}
+				item {
+					SettingRow("Taille", "Ne s'applique pas aux sous-titres stylisés (ASS)", labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize)) {
+						picker = Picker("Taille des sous-titres", Settings.subtitleSizeChoices.map { it.label to { Settings.saveSubtitleSize(it.value) } }, labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize))
+					}
+				}
+
+				item {
+					SettingRow("Fond", "Un fond rend le texte plus lisible ; il remplace alors les styles ASS", labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground)) {
+						picker = Picker("Fond des sous-titres", Settings.subtitleBackgroundChoices.map { it.label to { Settings.saveSubtitleBackground(it.value) } }, labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground))
+					}
+				}
+
+				item { SectionTitle("Interface") }
+				item {
+					SettingRow("Ambiance derrière les titres", "Extrait vidéo ou musique de thème après quelques secondes", labelOf(Settings.ambientChoices, Settings.ambient)) {
+						picker = Picker("Ambiance derrière les titres", Settings.ambientChoices.map { it.label to { Settings.saveAmbient(it.value) } }, labelOf(Settings.ambientChoices, Settings.ambient))
+					}
+				}
+
+				if (Updater.enabled) {
+					item { SectionTitle("Application") }
+					item {
+						val status = when (val state = Updater.state) {
+							Updater.State.Checking -> "Recherche en cours…"
+							Updater.State.UpToDate -> "Tu as la dernière version"
+							is Updater.State.Available -> "Version ${state.release.version} disponible"
+							is Updater.State.Downloading -> "Téléchargement…"
+							else -> "Version installée : ${BuildConfig.VERSION_NAME}"
+						}
+						SettingRow("Mise à jour", status, "Rechercher") {
+							scope.launch { Updater.check(manual = true) }
+						}
+					}
+				}
+			}
+		}
+	}
+
+	picker?.let { current ->
+		OptionsDialog(
+			title = current.title,
+			options = current.entries.map { (label, save) ->
+				Option(label, selected = label == current.selected) {
+					save()
+					picker = null
+				}
+			},
+			onDismiss = { picker = null },
+		)
+	}
+}
+
+private class Picker(val title: String, val entries: List<Pair<String, () -> Unit>>, val selected: String)
+
+private fun <T> labelOf(choices: List<Choice<T>>, value: T): String =
+	choices.firstOrNull { it.value == value }?.label ?: choices.first().label
+
+@Composable
+private fun SectionTitle(text: String) {
+	T(text.uppercase(), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 2.dp))
+}
+
+@Composable
+private fun SettingRow(title: String, hint: String?, value: String, autoFocus: Boolean = false, onClick: () -> Unit) {
+	Focusable(
+		onClick = onClick,
+		shape = RoundedCornerShape(14.dp),
+		scale = 1.015f,
+		outline = false,
+		focusKey = "setting-$title",
+		autoFocus = autoFocus,
+		modifier = Modifier.fillMaxWidth(),
+	) { focused ->
+		val background by animateColorAsState(if (focused) Abyss.Accent else Color.Transparent, tween(160), label = "settingBg")
+		val primary = if (focused) Abyss.OnLight else Abyss.Text
+		val secondary = if (focused) Abyss.OnLightDim else Abyss.TextDim
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 16.dp, vertical = 11.dp),
+		) {
+			Column(Modifier.weight(1f)) {
+				T(title, style = Type.BodyStrong, color = primary, maxLines = 1)
+				if (hint != null) T(hint, style = Type.Label, color = secondary, maxLines = 1)
+			}
+			T(value, style = Type.Body, color = secondary, maxLines = 1, modifier = Modifier.padding(start = 16.dp))
+		}
+	}
+}
+
+/** Offers a newer release when there is one, and shows the download while it runs. */
+@Composable
+fun UpdatePrompt() {
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	when (val state = Updater.state) {
+		is Updater.State.Available -> if (!Updater.postponed) {
+			val megabytes = state.release.sizeBytes / 1_000_000
+			OptionsDialog(
+				title = "Mise à jour disponible",
+				subtitle = "Version ${state.release.version} · tu as la ${BuildConfig.VERSION_NAME}",
+				options = listOf(
+					Option("Installer maintenant", Icons.Rounded.Download, detail = if (megabytes > 0) "$megabytes Mo à télécharger" else null) {
+						scope.launch {
+							Updater.install(context, state.release)
+							Updater.postpone()
+						}
+					},
+					Option("Plus tard", Icons.Rounded.Schedule) { Updater.postpone() },
+				),
+				onDismiss = { Updater.postpone() },
+			)
+		}
+
+		is Updater.State.Downloading -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
+			Row(Modifier.padding(top = 20.dp).glassPanel().background(Abyss.Scrim).padding(horizontal = 20.dp, vertical = 12.dp)) {
+				T("Téléchargement de la mise à jour… ${(state.progress * 100).toInt()} %", style = Type.BodyStrong)
+			}
+		}
+
+		is Updater.State.Failed -> OptionsDialog(
+			title = "Mise à jour",
+			subtitle = null,
+			options = listOf(Option(state.message) { Updater.acknowledge() }, Option("Fermer") { Updater.acknowledge() }),
+			onDismiss = { Updater.acknowledge() },
+		)
+
+		else -> Unit
+	}
+}
