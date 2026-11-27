@@ -48,6 +48,7 @@ import androidx.compose.material.icons.rounded.Subtitles
 import app.epyc.jelly.data.mediaBadges
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -165,7 +166,13 @@ fun Focusable(
 		if (shouldRestore || shouldAutoFocus) {
 			memory.restore = false
 			memory.initialised = true
-			runCatching { requester.requestFocus() }
+			// The request is lost when it comes before the element is laid out or before the window
+			// itself has focus (cold start): insist for a short while until it holds
+			repeat(8) {
+				runCatching { requester.requestFocus() }
+				delay(90)
+				if (focused) return@LaunchedEffect
+			}
 		}
 	}
 
