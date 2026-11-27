@@ -136,7 +136,7 @@ object Repo {
 			nameLessThan = if (letter == "#") "A" else null,
 			startIndex = startIndex,
 			limit = limit,
-			fields = fields,
+			fields = richFields,
 		).content
 		return Page(result.items, result.totalRecordCount)
 	}

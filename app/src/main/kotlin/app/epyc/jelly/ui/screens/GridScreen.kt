@@ -24,6 +24,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
+import app.epyc.jelly.data.displaySubtitle
+import app.epyc.jelly.data.displayTitle
+import app.epyc.jelly.ui.components.MediaBadgeRow
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -69,6 +74,7 @@ fun GridScreen(source: GridSource) {
 	var total by remember(source, sort, filter, genre, letter) { mutableIntStateOf(-1) }
 	var requested by remember(source, sort, filter, genre, letter) { mutableIntStateOf(PAGE_SIZE) }
 	var error by remember(source, sort, filter, genre, letter) { mutableStateOf<String?>(null) }
+	var focused by remember(source, sort, filter, genre, letter) { mutableStateOf<BaseItemDto?>(null) }
 
 	LaunchedEffect(source, sort, filter, genre, letter, requested) {
 		if (total in 0..items.size) return@LaunchedEffect
@@ -98,6 +104,46 @@ fun GridScreen(source: GridSource) {
 		AuroraBackground()
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
 			TopBar(selected = (source as? GridSource.Library)?.view?.id)
+			// Fixed header: name of the library with its sorting and filters on the right, then the facts
+			// of the title under the focus. It stays in place while the wall of posters scrolls.
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				modifier = Modifier.fillMaxWidth().padding(start = 48.dp, end = 48.dp, top = 2.dp),
+			) {
+				T(source.title, style = Type.Display, maxLines = 1)
+				T(
+					text = when {
+						error != null -> error.orEmpty()
+						total > 1 -> "$total titres"
+						total == 1 -> "1 titre"
+						total == 0 -> "Rien à afficher"
+						else -> "Chargement…"
+					},
+					color = if (error != null) Abyss.Heart else Abyss.TextDim,
+					maxLines = 1,
+					modifier = Modifier.weight(1f).padding(start = 16.dp, top = 12.dp),
+				)
+				if (library != null) {
+					Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+						PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { picker = "sort" })
+						PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { picker = "filter" })
+						if (genres.isNotEmpty()) {
+							PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { picker = "genre" })
+						}
+					}
+				}
+			}
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+				modifier = Modifier.padding(start = 48.dp, end = 48.dp, top = 6.dp).height(28.dp),
+			) {
+				focused?.let { item ->
+					T(item.displayTitle(), style = Type.BodyStrong, maxLines = 1, modifier = Modifier.widthIn(max = 380.dp))
+					item.displaySubtitle()?.let { T(it, color = Abyss.TextDim, maxLines = 1) }
+					MediaBadgeRow(item)
+				}
+			}
 			Row(Modifier.fillMaxSize()) {
 			LazyVerticalGrid(
 				columns = GridCells.Adaptive(minSize = 118.dp),
@@ -107,26 +153,6 @@ fun GridScreen(source: GridSource) {
 				verticalArrangement = Arrangement.spacedBy(18.dp),
 				modifier = Modifier.weight(1f).fillMaxHeight(),
 			) {
-				item(span = { GridItemSpan(maxLineSpan) }) {
-					Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-						T(source.title, style = Type.Display)
-						when {
-							error != null -> T(error.orEmpty(), color = Abyss.Heart)
-							total > 0 -> T(if (total > 1) "$total titres" else "1 titre", color = Abyss.TextDim)
-							total == 0 -> T("Rien à afficher ici pour le moment.", color = Abyss.TextDim)
-							else -> T("Chargement…", color = Abyss.TextDim)
-						}
-						if (library != null) {
-							Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)) {
-								PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { picker = "sort" })
-								PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { picker = "filter" })
-								if (genres.isNotEmpty()) {
-									PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { picker = "genre" })
-								}
-							}
-						}
-					}
-				}
 				itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
 					if (index >= items.size - 12 && items.size < total) {
 						LaunchedEffect(items.size) { requested = items.size + PAGE_SIZE }
@@ -136,6 +162,7 @@ fun GridScreen(source: GridSource) {
 						width = Dp.Unspecified,
 						focusKey = "g-${item.id}",
 						autoFocus = index == 0,
+						onFocused = { focused = item },
 						onClick = { nav.open(item) },
 					)
 				}
