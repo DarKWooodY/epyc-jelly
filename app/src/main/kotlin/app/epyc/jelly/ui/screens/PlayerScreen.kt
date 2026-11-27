@@ -239,8 +239,14 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			.onPreviewKeyEvent { event ->
 				if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
 				interaction++
+				// The information panel has nothing to select: any key puts it away. OK only closes it,
+				// the other keys go on to do their usual job (move to another button, play, seek…)
+				if (panel == Panel.Info && event.key != Key.Back) {
+					panel = Panel.None
+					if (event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter) return@onPreviewKeyEvent true
+				}
 				when (event.key) {
-					Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { controller.togglePlay(); overlayVisible = true; true }
+					Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { panel = Panel.None; controller.togglePlay(); overlayVisible = true; true }
 					Key.MediaFastForward -> { controller.seekBy(30_000); overlayVisible = true; true }
 					Key.MediaRewind -> { controller.seekBy(-10_000); overlayVisible = true; true }
 					Key.MediaNext -> { playNext(); true }
@@ -399,7 +405,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							text = "",
 							icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
 							prominent = true,
-							onClick = { controller.togglePlay() },
+							onClick = { panel = Panel.None; controller.togglePlay() },
 							modifier = Modifier.focusRequester(playFocus),
 						)
 						PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
