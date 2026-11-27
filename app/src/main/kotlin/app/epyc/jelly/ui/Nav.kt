@@ -55,6 +55,9 @@ class Navigator {
 	/** Title whose options menu is open, if any. */
 	var menuItem by mutableStateOf<BaseItemDto?>(null)
 
+	/** Grows whenever a title was marked played or favourite, so open screens reload what they show. */
+	var dataVersion by mutableStateOf(0)
+
 	fun push(screen: Screen) {
 		stack.add(Entry(screen))
 	}

@@ -82,6 +82,8 @@ object HomeStore {
 		private set
 	var continueWatching by mutableStateOf<List<BaseItemDto>>(emptyList())
 		private set
+	var nextUp by mutableStateOf<List<BaseItemDto>>(emptyList())
+		private set
 	val latest = mutableStateMapOf<UUID, List<BaseItemDto>>()
 	var loaded by mutableStateOf(false)
 		private set
@@ -94,9 +96,13 @@ object HomeStore {
 		try {
 			coroutineScope {
 				val viewsJob = async { Repo.views() }
-				val continueJob = async { Repo.continueWatching() }
+				val continueJob = async { Repo.resume() }
+				val nextUpJob = async { Repo.nextUp() }
 				views = viewsJob.await()
 				continueWatching = continueJob.await()
+				// An episode in progress already sits in "continue watching": no need to show it twice
+				val resuming = continueWatching.mapTo(HashSet()) { it.id }
+				nextUp = nextUpJob.await().filter { it.id !in resuming }
 				views
 					.filter { it.collectionType in latestTypes || it.collectionType == CollectionType.HOMEVIDEOS }
 					.map { view -> async { view.id to runCatching { Repo.latest(view.id) }.getOrDefault(emptyList()) } }
@@ -113,6 +119,7 @@ object HomeStore {
 	fun clear() {
 		views = emptyList()
 		continueWatching = emptyList()
+		nextUp = emptyList()
 		latest.clear()
 		loaded = false
 		error = null
@@ -126,7 +133,7 @@ fun HomeScreen() {
 	LaunchedEffect(Unit) { HomeStore.refresh() }
 
 	var highlighted by remember { mutableStateOf<BaseItemDto?>(null) }
-	val fallback = HomeStore.continueWatching.firstOrNull()
+	val fallback = HomeStore.continueWatching.firstOrNull() ?: HomeStore.nextUp.firstOrNull()
 		?: HomeStore.views.firstNotNullOfOrNull { HomeStore.latest[it.id]?.firstOrNull() }
 	val hero = highlighted ?: fallback
 
@@ -157,7 +164,20 @@ fun HomeScreen() {
 								item = item,
 								focusKey = "cw-${item.id}",
 								autoFocus = index == 0,
-								badge = if (item.userData?.playbackPositionTicks == 0L && item.type == BaseItemKind.EPISODE) "À SUIVRE" else null,
+								onFocused = {
+									highlighted = item
+									scope.launch { listState.animateScrollToItem(rowIndex) }
+								},
+								onClick = { nav.play(item) },
+							)
+						}
+					}
+					if (HomeStore.nextUp.isNotEmpty()) add { rowIndex ->
+						SectionRow("À suivre", HomeStore.nextUp, key = { "nu-${it.id}" }) { index, item ->
+							LandscapeCard(
+								item = item,
+								focusKey = "nu-${item.id}",
+								autoFocus = rowIndex == 0 && index == 0,
 								onFocused = {
 									highlighted = item
 									scope.launch { listState.animateScrollToItem(rowIndex) }

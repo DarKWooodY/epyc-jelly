@@ -38,34 +38,23 @@ object Repo {
 	suspend fun views(): List<BaseItemDto> =
 		api.userViewsApi.getUserViews(includeHidden = false).content.items
 
-	/**
-	 * A single "continue watching" list in the spirit of Plex: items in progress first, followed by the
-	 * next episode of every show being watched.
-	 */
-	suspend fun continueWatching(): List<BaseItemDto> = coroutineScope {
-		val resume = async {
-			runCatching {
-				api.itemsApi.getResumeItems(
-					fields = richFields,
-					limit = 24,
-					mediaTypes = listOf(MediaType.VIDEO),
-				).content.items
-			}.getOrDefault(emptyList())
-		}
-		val nextUp = async {
-			runCatching {
-				api.tvShowsApi.getNextUp(
-					fields = richFields,
-					limit = 24,
-					enableResumable = false,
-				).content.items
-			}.getOrDefault(emptyList())
-		}
+	/** Titles the viewer stopped in the middle of. */
+	suspend fun resume(): List<BaseItemDto> = runCatching {
+		api.itemsApi.getResumeItems(
+			fields = richFields,
+			limit = 24,
+			mediaTypes = listOf(MediaType.VIDEO),
+		).content.items
+	}.onFailure { android.util.Log.w("EpycJelly", "Resume items failed", it) }.getOrDefault(emptyList())
 
-		val resumeItems = resume.await()
-		val seriesInProgress = resumeItems.mapNotNull { it.seriesId }.toSet()
-		resumeItems + nextUp.await().filter { it.seriesId !in seriesInProgress }
-	}
+	/** The next episode of every show being followed. */
+	suspend fun nextUp(): List<BaseItemDto> = runCatching {
+		api.tvShowsApi.getNextUp(
+			fields = richFields,
+			limit = 24,
+			enableResumable = false,
+		).content.items
+	}.onFailure { android.util.Log.w("EpycJelly", "Next up failed", it) }.getOrDefault(emptyList())
 
 	suspend fun latest(parentId: UUID): List<BaseItemDto> =
 		api.userLibraryApi.getLatestMedia(

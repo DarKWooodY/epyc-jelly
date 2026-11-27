@@ -109,7 +109,7 @@ fun DetailsScreen(id: UUID) {
 	val listState = rememberLazyListState()
 
 	// (Re)loaded every time the screen is shown so progress is fresh after playback
-	LaunchedEffect(id) {
+	LaunchedEffect(id, nav.dataVersion) {
 		runCatching {
 			val loaded = Repo.item(id)
 			item = loaded
@@ -131,7 +131,7 @@ fun DetailsScreen(id: UUID) {
 
 	val current = item
 	val seriesId = current?.let { if (it.type == BaseItemKind.SERIES) it.id else it.seriesId }
-	LaunchedEffect(seriesId, selectedSeason) {
+	LaunchedEffect(seriesId, selectedSeason, nav.dataVersion) {
 		val season = selectedSeason
 		if (seriesId != null && season != null) {
 			episodes = runCatching { Repo.episodes(seriesId, season) }.getOrDefault(emptyList())
@@ -275,6 +275,7 @@ fun DetailsScreen(id: UUID) {
 						isCurrent = episode.id == current.id,
 						onFocused = { highlightedEpisode = episode },
 						onClick = { nav.play(episode) },
+						onLongClick = { nav.menuItem = episode },
 						modifier = Modifier.padding(horizontal = 44.dp, vertical = 5.dp),
 					)
 				}
@@ -310,10 +311,12 @@ private fun EpisodeRow(
 	isCurrent: Boolean,
 	onFocused: () -> Unit,
 	onClick: () -> Unit,
+	onLongClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	Focusable(
 		onClick = onClick,
+		onLongClick = onLongClick,
 		focusKey = "ep-${episode.id}",
 		shape = RoundedCornerShape(18.dp),
 		scale = 1.015f,

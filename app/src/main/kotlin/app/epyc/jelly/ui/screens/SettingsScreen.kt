@@ -101,6 +101,7 @@ fun ItemMenu(item: BaseItemDto) {
 			scope.launch {
 				runCatching { Repo.setPlayed(item.id, !played) }
 				HomeStore.refresh()
+				nav.dataVersion++
 				close()
 			}
 		})
@@ -111,6 +112,7 @@ fun ItemMenu(item: BaseItemDto) {
 			scope.launch {
 				runCatching { Repo.setFavorite(item.id, !favorite) }
 				HomeStore.refresh()
+				nav.dataVersion++
 				close()
 			}
 		})
