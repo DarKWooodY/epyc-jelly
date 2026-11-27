@@ -49,13 +49,17 @@ import app.epyc.jelly.ui.screens.PlayerScreen
 import app.epyc.jelly.ui.screens.ProfileScreen
 import app.epyc.jelly.ui.screens.SearchScreen
 import app.epyc.jelly.ui.theme.Abyss
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppRoot() {
 	val session by Jelly.session.collectAsState()
 
-	// One quiet look for a newer release per launch
-	LaunchedEffect(Unit) { Updater.check() }
+	// A quiet look for a newer release at launch and every time the app comes back to the screen
+	val updateScope = androidx.compose.runtime.rememberCoroutineScope()
+	androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+		updateScope.launch { Updater.checkIfStale() }
+	}
 
 	val context = LocalContext.current
 	val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }

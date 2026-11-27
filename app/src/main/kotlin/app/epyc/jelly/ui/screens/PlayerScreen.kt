@@ -183,6 +183,8 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	var overlayVisible by remember { mutableStateOf(true) }
 	var panel by remember { mutableStateOf(Panel.None) }
 	var scaleNotice by remember { mutableStateOf<String?>(null) }
+	// A TV always shows the whole picture
+	val videoScale = if (LocalLayout.current.tv) "fit" else Settings.videoScale
 	var interaction by remember { mutableIntStateOf(0) }
 	LaunchedEffect(interaction, overlayVisible, controller.playing, panel) {
 		if (overlayVisible && controller.playing && panel == Panel.None) {
@@ -305,7 +307,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			},
 			// Subtitles move up while the controls are shown so they never overlap
 			update = { view ->
-				view.resizeMode = when (Settings.videoScale) {
+				view.resizeMode = when (videoScale) {
 					"zoom" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
 					"fit" -> AspectRatioFrameLayout.RESIZE_MODE_FIT
 					// Stretched and forced ratios fill the frame they are given
@@ -317,7 +319,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				view.subtitleView?.setApplyEmbeddedStyles(Settings.subtitleBackground == "outline")
 				view.subtitleView?.setBottomPaddingFraction(if (overlayVisible) 0.25f else 0.07f)
 			},
-			modifier = when (Settings.videoScale) {
+			modifier = when (videoScale) {
 				"16:9" -> Modifier.align(Alignment.Center).aspectRatio(16f / 9f)
 				"4:3" -> Modifier.align(Alignment.Center).aspectRatio(4f / 3f)
 				else -> Modifier.fillMaxSize()
@@ -422,8 +424,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							prominent = controller.qualityKbps < 200_000,
 							onClick = { panel = Panel.Quality },
 						)
-						// Picture format: each press moves to the next one, its name shows briefly
-						PillButton(
+						// Picture format (phones and tablets, whose screens rarely match the video):
+						// each press moves to the next one, its name shows briefly
+						if (!LocalLayout.current.tv) PillButton(
 							text = "",
 							icon = Icons.Rounded.AspectRatio,
 							prominent = Settings.videoScale != "fit",
@@ -485,7 +488,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			visible = nearEnd && skippable == null && panel == Panel.None && !overlayVisible,
 			enter = fadeIn() + slideInHorizontally { it / 3 },
 			exit = fadeOut() + slideOutHorizontally { it / 3 },
-			modifier = Modifier.align(Alignment.BottomEnd).padding(end = Edge, bottom = 48.dp),
+			modifier = Modifier.align(Alignment.TopEnd).padding(end = Edge, top = 40.dp),
 		) {
 			if (next != null) {
 				Row(

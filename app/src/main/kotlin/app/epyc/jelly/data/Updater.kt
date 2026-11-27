@@ -47,8 +47,20 @@ object Updater {
 
 	val enabled get() = BuildConfig.UPDATE_REPO.isNotBlank()
 
+	private var postponedVersion: String? = null
+	private var lastCheck = 0L
+
 	fun postpone() {
 		postponed = true
+		postponedVersion = (state as? State.Available)?.release?.version
+	}
+
+	/**
+	 * A TV app stays open for days: the look for a newer release is repeated when the app comes back
+	 * to the screen, at most once an hour.
+	 */
+	suspend fun checkIfStale() {
+		if (System.currentTimeMillis() - lastCheck > 3_600_000L) check()
 	}
 
 	fun acknowledge() {
@@ -58,6 +70,7 @@ object Updater {
 	/** Looks for a newer release. Quiet failures: being offline must never bother the viewer. */
 	suspend fun check(manual: Boolean = false) {
 		if (!enabled || state is State.Downloading) return
+		lastCheck = System.currentTimeMillis()
 		if (manual) {
 			state = State.Checking
 			postponed = false
@@ -70,6 +83,8 @@ object Updater {
 			isNewer(latest.version, BuildConfig.VERSION_NAME) -> State.Available(latest)
 			else -> if (manual) State.UpToDate else State.Idle
 		}
+		// "Later" was said about one release: a newer one is offered again
+		if (latest != null && latest.version != postponedVersion) postponed = false
 	}
 
 	private suspend fun fetchLatest(): Release = withContext(Dispatchers.IO) {

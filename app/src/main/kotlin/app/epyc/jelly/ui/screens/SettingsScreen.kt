@@ -134,6 +134,7 @@ fun ProfileScreen() {
 	val session = Jelly.session.value
 	var picker by remember { mutableStateOf<Picker?>(null) }
 	val compact = LocalLayout.current.compact
+	val onTv = LocalLayout.current.tv
 	val scope = rememberCoroutineScope()
 
 	Box(Modifier.fillMaxSize()) {
@@ -214,7 +215,7 @@ fun ProfileScreen() {
 					}
 				}
 
-				item {
+				if (!onTv) item {
 					SettingRow("Format de l'image", "Se change aussi pendant la lecture", labelOf(Settings.videoScaleChoices, Settings.videoScale)) {
 						picker = Picker("Format de l'image", Settings.videoScaleChoices.map { it.label to { Settings.saveVideoScale(it.value) } }, labelOf(Settings.videoScaleChoices, Settings.videoScale))
 					}
