@@ -20,8 +20,8 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		// Bump both for every APK that leaves this machine: the code must grow for an update to install
-		versionCode = 8
-		versionName = "0.5.2"
+		versionCode = 9
+		versionName = "0.6.0"
 
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
@@ -91,6 +91,8 @@ dependencies {
 	implementation(libs.coil.network.okhttp)
 
 	implementation(libs.timber)
+	implementation(libs.androidx.tvprovider)
+	implementation(libs.androidx.work.runtime)
 	implementation(libs.slf4j.timber)
 
 	coreLibraryDesugaring(libs.android.desugar)

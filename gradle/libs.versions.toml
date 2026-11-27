@@ -18,6 +18,8 @@ kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
 libass-android = "0.5.1"
 timber = "5.0.1"
+androidx-tvprovider = "1.1.0"
+androidx-work = "2.12.0"
 slf4j-timber = "0.0.4"
 
 [plugins]
@@ -47,5 +49,7 @@ libass-media3 = { module = "io.github.peerless2012:ass-media", version.ref = "li
 coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 timber = { module = "com.jakewharton.timber:timber", version.ref = "timber" }
+androidx-tvprovider = { module = "androidx.tvprovider:tvprovider", version.ref = "androidx-tvprovider" }
+androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "androidx-work" }
 slf4j-timber = { module = "io.github.unveloper:slf4j-timber", version.ref = "slf4j-timber" }
 android-desugar = { module = "com.android.tools:desugar_jdk_libs", version.ref = "android-desugar" }

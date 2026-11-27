@@ -6,6 +6,9 @@
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!-- In-app updates: lets the app hand a downloaded release to the system installer -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+	<!-- Rows on the home screen of Android TV / Google TV -->
+	<uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
+	<uses-permission android:name="com.android.providers.tv.permission.READ_EPG_DATA" />
 
 	<!-- Runs on TVs (Android TV, Fire TV) as well as phones and tablets -->
 	<uses-feature android:name="android.software.leanback" android:required="false" />
@@ -25,6 +28,7 @@
 			android:name=".MainActivity"
 			android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
 			android:exported="true"
+			android:launchMode="singleTask"
 			android:windowSoftInputMode="adjustResize">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />

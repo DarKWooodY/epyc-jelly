@@ -147,6 +147,7 @@ fun ProfileScreen() {
 					focusKey = "logout",
 					onClick = {
 						HomeStore.clear()
+						scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
 						Jelly.logout()
 					},
 				)

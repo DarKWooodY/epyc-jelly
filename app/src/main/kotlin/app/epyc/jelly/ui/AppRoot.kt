@@ -20,6 +20,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
+import app.epyc.jelly.data.DeepLink
 import app.epyc.jelly.data.Jelly
 import app.epyc.jelly.data.Updater
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +63,17 @@ private fun SignedIn() {
 	}
 
 	BackHandler(enabled = nav.stack.size > 1) { nav.pop() }
+
+	// Opened from the home screen of the TV on a precise title
+	val link = DeepLink.pending
+	LaunchedEffect(link) {
+		if (link != null) {
+			DeepLink.pending = null
+			nav.menuItem = null
+			nav.home()
+			nav.push(if (link.play) Screen.Player(link.itemId) else Screen.Details(link.itemId))
+		}
+	}
 
 	CompositionLocalProvider(LocalNav provides nav) {
 		nav.menuItem?.let { app.epyc.jelly.ui.screens.ItemMenu(it) }

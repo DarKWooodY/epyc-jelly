@@ -110,6 +110,8 @@ object HomeStore {
 					.forEach { (id, items) -> latest[id] = items }
 			}
 			error = null
+			// Mirror what the viewer is watching on the home screen of the TV
+			app.epyc.jelly.data.TvHome.publish(Jelly.appContext, continueWatching, nextUp, views.flatMap { latest[it.id].orEmpty() })
 		} catch (err: Exception) {
 			if (!loaded) error = err.message ?: "Serveur injoignable"
 		}
