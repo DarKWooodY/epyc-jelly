@@ -5,6 +5,13 @@ import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.api.client.extensions.displayPreferencesApi
 import org.jellyfin.sdk.model.api.MediaStream
 
 /** A choice shown in the settings screen. */
@@ -91,9 +98,16 @@ object Settings {
 		private set
 	var videoScale by mutableStateOf("fit")
 		private set
+	/** A track picked in the player becomes the preferred language for the next titles. */
+	var rememberTracks by mutableStateOf(true)
+		private set
 
 	fun init(context: Context) {
 		prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+		load()
+	}
+
+	private fun load() {
 		maxBitrateKbps = prefs.getInt("max_bitrate_kbps", 200_000)
 		audioLanguage = prefs.getString("audio_language", "").orEmpty()
 		subtitleLanguage = prefs.getString("subtitle_language", "").orEmpty()
@@ -104,18 +118,20 @@ object Settings {
 		subtitleBackground = prefs.getString("subtitle_background", "outline") ?: "outline"
 		matchFrameRate = prefs.getBoolean("match_frame_rate", true)
 		videoScale = prefs.getString("video_scale", "fit") ?: "fit"
+		rememberTracks = prefs.getBoolean("remember_tracks", true)
 	}
 
-	fun saveMaxBitrate(value: Int) { maxBitrateKbps = value; prefs.edit().putInt("max_bitrate_kbps", value).apply() }
-	fun saveAudioLanguage(value: String) { audioLanguage = value; prefs.edit().putString("audio_language", value).apply() }
-	fun saveSubtitleLanguage(value: String) { subtitleLanguage = value; prefs.edit().putString("subtitle_language", value).apply() }
-	fun saveSubtitleSize(value: Float) { subtitleSize = value; prefs.edit().putFloat("subtitle_size", value).apply() }
-	fun saveAmbient(value: AmbientMode) { ambient = value; prefs.edit().putString("ambient", value.name).apply() }
-	fun saveAutoPlayNext(value: Boolean) { autoPlayNext = value; prefs.edit().putBoolean("auto_play_next", value).apply() }
-	fun saveAutoSkipIntro(value: Boolean) { autoSkipIntro = value; prefs.edit().putBoolean("auto_skip_intro", value).apply() }
-	fun saveSubtitleBackground(value: String) { subtitleBackground = value; prefs.edit().putString("subtitle_background", value).apply() }
-	fun saveMatchFrameRate(value: Boolean) { matchFrameRate = value; prefs.edit().putBoolean("match_frame_rate", value).apply() }
-	fun saveVideoScale(value: String) { videoScale = value; prefs.edit().putString("video_scale", value).apply() }
+	fun saveMaxBitrate(value: Int) { maxBitrateKbps = value; prefs.edit().putInt("max_bitrate_kbps", value).apply(); backupSoon() }
+	fun saveAudioLanguage(value: String) { audioLanguage = value; prefs.edit().putString("audio_language", value).apply(); backupSoon() }
+	fun saveSubtitleLanguage(value: String) { subtitleLanguage = value; prefs.edit().putString("subtitle_language", value).apply(); backupSoon() }
+	fun saveSubtitleSize(value: Float) { subtitleSize = value; prefs.edit().putFloat("subtitle_size", value).apply(); backupSoon() }
+	fun saveAmbient(value: AmbientMode) { ambient = value; prefs.edit().putString("ambient", value.name).apply(); backupSoon() }
+	fun saveAutoPlayNext(value: Boolean) { autoPlayNext = value; prefs.edit().putBoolean("auto_play_next", value).apply(); backupSoon() }
+	fun saveAutoSkipIntro(value: Boolean) { autoSkipIntro = value; prefs.edit().putBoolean("auto_skip_intro", value).apply(); backupSoon() }
+	fun saveSubtitleBackground(value: String) { subtitleBackground = value; prefs.edit().putString("subtitle_background", value).apply(); backupSoon() }
+	fun saveMatchFrameRate(value: Boolean) { matchFrameRate = value; prefs.edit().putBoolean("match_frame_rate", value).apply(); backupSoon() }
+	fun saveRememberTracks(value: Boolean) { rememberTracks = value; prefs.edit().putBoolean("remember_tracks", value).apply(); backupSoon() }
+	fun saveVideoScale(value: String) { videoScale = value; prefs.edit().putString("video_scale", value).apply(); backupSoon() }
 
 	// Jellyfin reports ISO 639-2 codes, sometimes in their bibliographic and sometimes terminologic form
 	private val languageCodes = mapOf(
@@ -127,8 +143,94 @@ object Settings {
 		"it" to setOf("it", "ita"),
 	)
 
-	private fun MediaStream.speaks(language: String) =
-		this.language?.lowercase() in languageCodes[language].orEmpty()
+	/** "fre" and "fra" both become "fr"; a language without a short form keeps its code. */
+	private fun shortCode(code: String?): String? {
+		val lower = code?.lowercase()?.takeIf { it.isNotBlank() && it != "und" } ?: return null
+		return languageCodes.entries.firstOrNull { lower in it.value }?.key ?: lower
+	}
+
+	private fun MediaStream.speaks(language: String) = shortCode(this.language) == language
+
+	/** Name of a language preference, including one learnt from the player that is not in the list. */
+	fun languageLabel(choices: List<Choice<String>>, value: String): String =
+		choices.firstOrNull { it.value == value }?.label
+			?: java.util.Locale(value).getDisplayLanguage(java.util.Locale.FRENCH).replaceFirstChar { it.uppercase() }
+
+	/** The viewer picked an audio track in the player. */
+	fun learnAudio(stream: MediaStream?) {
+		if (!rememberTracks) return
+		shortCode(stream?.language)?.let { if (it != audioLanguage) saveAudioLanguage(it) }
+	}
+
+	/** The viewer picked subtitles in the player, or turned them off ([stream] is null). */
+	fun learnSubtitle(stream: MediaStream?) {
+		if (!rememberTracks) return
+		val wanted = if (stream == null) "off" else shortCode(stream.language) ?: return
+		if (wanted != subtitleLanguage) saveSubtitleLanguage(wanted)
+	}
+
+	// region Copy kept on the Jellyfin account
+	//
+	// The settings of this device are also stored with the user on the server, so that reinstalling
+	// the app (or clearing its data) brings them back instead of starting from the defaults.
+
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+	private var backupJob: Job? = null
+	private var synced = false
+	private const val PREFS_ID = "epyc-jelly-settings"
+	private val client get() = "epyc-jelly-" + android.os.Build.MODEL.replace(Regex("[^A-Za-z0-9]"), "")
+
+	private fun backupSoon() {
+		backupJob?.cancel()
+		backupJob = scope.launch {
+			delay(1500)
+			backup()
+		}
+	}
+
+	private suspend fun backup() {
+		val userId = Jelly.session.value?.userId ?: return
+		runCatching {
+			val api = Jelly.api.displayPreferencesApi
+			val current by api.getDisplayPreferences(PREFS_ID, userId, client)
+			val values = prefs.all.mapValues { it.value?.toString() }
+			api.updateDisplayPreferences(PREFS_ID, userId, client, current.copy(customPrefs = values))
+		}.onFailure { android.util.Log.w("EpycJelly", "settings backup failed", it) }
+	}
+
+	/** Once per launch, when signed in: restores the settings of a fresh install, else saves them. */
+	suspend fun syncWithAccount() {
+		if (synced) return
+		val userId = Jelly.session.value?.userId ?: return
+		synced = true
+		if (prefs.all.isNotEmpty()) {
+			backup()
+			return
+		}
+		runCatching {
+			val saved by Jelly.api.displayPreferencesApi.getDisplayPreferences(PREFS_ID, userId, client)
+			val values = saved.customPrefs.filterValues { it != null }
+			if (values.isEmpty()) return
+			prefs.edit().apply {
+				values.forEach { (key, value) ->
+					val text = value.orEmpty()
+					when (key) {
+						"max_bitrate_kbps" -> text.toIntOrNull()?.let { putInt(key, it) }
+						"subtitle_size" -> text.toFloatOrNull()?.let { putFloat(key, it) }
+						"auto_play_next", "auto_skip_intro", "match_frame_rate", "remember_tracks" -> putBoolean(key, text == "true")
+						"audio_language", "subtitle_language", "ambient", "subtitle_background", "video_scale" -> putString(key, text)
+					}
+				}
+			}.apply()
+			load()
+			android.util.Log.i("EpycJelly", "settings restored from the account")
+		}.onFailure {
+			synced = false
+			android.util.Log.w("EpycJelly", "settings restore failed", it)
+		}
+	}
+
+	// endregion
 
 	/** Index of the audio stream to use, or null to keep what the server picked. */
 	fun preferredAudio(streams: List<MediaStream>): Int? {

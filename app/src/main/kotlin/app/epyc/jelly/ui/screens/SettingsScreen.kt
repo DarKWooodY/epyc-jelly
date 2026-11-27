@@ -191,8 +191,8 @@ fun ProfileScreen() {
 					}
 				}
 				item {
-					SettingRow("Langue audio préférée", null, labelOf(Settings.audioChoices, Settings.audioLanguage)) {
-						picker = Picker("Langue audio préférée", Settings.audioChoices.map { it.label to { Settings.saveAudioLanguage(it.value) } }, labelOf(Settings.audioChoices, Settings.audioLanguage))
+					SettingRow("Langue audio préférée", null, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage)) {
+						picker = Picker("Langue audio préférée", Settings.audioChoices.map { it.label to { Settings.saveAudioLanguage(it.value) } }, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage))
 					}
 				}
 				item {
@@ -218,10 +218,16 @@ fun ProfileScreen() {
 					}
 				}
 
+				item {
+					SettingRow("Mémoriser les choix du lecteur", "La langue audio ou les sous-titres choisis pendant une lecture deviennent la préférence", if (Settings.rememberTracks) "Oui" else "Non") {
+						Settings.saveRememberTracks(!Settings.rememberTracks)
+					}
+				}
+
 				item { SectionTitle("Sous-titres") }
 				item {
-					SettingRow("Sous-titres préférés", null, labelOf(Settings.subtitleChoices, Settings.subtitleLanguage)) {
-						picker = Picker("Sous-titres préférés", Settings.subtitleChoices.map { it.label to { Settings.saveSubtitleLanguage(it.value) } }, labelOf(Settings.subtitleChoices, Settings.subtitleLanguage))
+					SettingRow("Sous-titres préférés", null, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage)) {
+						picker = Picker("Sous-titres préférés", Settings.subtitleChoices.map { it.label to { Settings.saveSubtitleLanguage(it.value) } }, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage))
 					}
 				}
 				item {

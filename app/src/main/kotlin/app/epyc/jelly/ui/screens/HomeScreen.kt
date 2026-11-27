@@ -98,6 +98,7 @@ object HomeStore {
 	suspend fun refresh() {
 		// The live connection with the server is opened early, so a group can be used right away
 		app.epyc.jelly.data.SyncPlay.listen()
+		app.epyc.jelly.data.Settings.syncWithAccount()
 		try {
 			coroutineScope {
 				val viewsJob = async { Repo.views() }

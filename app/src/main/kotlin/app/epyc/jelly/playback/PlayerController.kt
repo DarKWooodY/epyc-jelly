@@ -394,9 +394,15 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		reselect(audio = audioIndex, subtitle = subtitleIndex ?: -1)
 	}
 
-	fun selectAudio(index: Int) = reselect(audio = index, subtitle = subtitleIndex ?: -1)
+	fun selectAudio(index: Int) {
+		Settings.learnAudio(audioStreams.firstOrNull { it.index == index })
+		reselect(audio = index, subtitle = subtitleIndex ?: -1)
+	}
 
-	fun selectSubtitle(index: Int?) = reselect(audio = audioIndex, subtitle = index ?: -1)
+	fun selectSubtitle(index: Int?) {
+		Settings.learnSubtitle(index?.let { wanted -> subtitleStreams.firstOrNull { it.index == wanted } })
+		reselect(audio = audioIndex, subtitle = index ?: -1)
+	}
 
 	private fun reselect(audio: Int?, subtitle: Int) {
 		val target = item ?: return
