@@ -34,6 +34,8 @@ sealed interface Screen {
 	data object Home : Screen
 	data object Search : Screen
 	data object Profile : Screen
+	data object QuickConnect : Screen
+	data object Activity : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen

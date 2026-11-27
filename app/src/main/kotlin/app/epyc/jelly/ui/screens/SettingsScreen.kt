@@ -135,6 +135,7 @@ fun ProfileScreen() {
 	var picker by remember { mutableStateOf<Picker?>(null) }
 	val compact = LocalLayout.current.compact
 	val onTv = LocalLayout.current.tv
+	val nav = LocalNav.current
 	val scope = rememberCoroutineScope()
 
 	Box(Modifier.fillMaxSize()) {
@@ -187,9 +188,20 @@ fun ProfileScreen() {
 						)
 					}
 				}
+				item { SectionTitle("Serveur") }
+				item {
+					SettingRow("Activité", "Qui regarde quoi, sur quel appareil et en quelle qualité", "Voir", autoFocus = true) {
+						nav.push(Screen.Activity)
+					}
+				}
+				item {
+					SettingRow("Connecter un autre appareil", "Valider le code Quick Connect affiché sur une TV ou un téléphone", "Saisir le code") {
+						nav.push(Screen.QuickConnect)
+					}
+				}
 				item { SectionTitle("Lecture") }
 				item {
-					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps), autoFocus = true) {
+					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps)) {
 						picker = Picker("Qualité maximale", Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps))
 					}
 				}

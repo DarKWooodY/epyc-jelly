@@ -173,6 +173,9 @@ private val transcodeReasons = mapOf(
 	"VideoCodecTagNotSupported" to "Variante du codec vidéo non prise en charge",
 )
 
+/** Plain words for a reason code of the server, the code itself when it is not a known one. */
+fun transcodeReasonLabel(code: String): String = transcodeReasons[code] ?: code
+
 private val videoReasons = setOf(
 	"VideoCodecNotSupported", "SubtitleCodecNotSupported", "VideoProfileNotSupported", "VideoLevelNotSupported",
 	"VideoResolutionNotSupported", "VideoBitDepthNotSupported", "VideoFramerateNotSupported", "RefFramesNotSupported",

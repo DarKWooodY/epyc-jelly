@@ -154,6 +154,8 @@ private fun SignedIn() {
 						Screen.Home -> HomeScreen()
 						Screen.Search -> SearchScreen()
 						Screen.Profile -> ProfileScreen()
+						Screen.QuickConnect -> app.epyc.jelly.ui.screens.QuickConnectScreen()
+						Screen.Activity -> app.epyc.jelly.ui.screens.ActivityScreen()
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
 						is Screen.Player -> PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)
