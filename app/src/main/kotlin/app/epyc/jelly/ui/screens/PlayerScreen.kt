@@ -224,6 +224,13 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 
 	// A channel plays with no beginning and no end: no timeline, and the arrows change channel
 	val live = controller.item?.type == BaseItemKind.TV_CHANNEL || controller.item?.type == BaseItemKind.LIVE_TV_CHANNEL
+	// A dead channel never sends a picture: after a minute the viewer is told, and can move on
+	LaunchedEffect(controller.item?.id, live) {
+		if (live) {
+			delay(60_000)
+			controller.giveUpIfSilent()
+		}
+	}
 	fun zap(step: Int) {
 		val channel = controller.item ?: return
 		scope.launch {

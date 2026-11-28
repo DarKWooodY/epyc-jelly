@@ -220,9 +220,21 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 
 			override fun onPlayerError(playbackError: PlaybackException) {
 				loading = false
-				error = "Lecture impossible (${playbackError.errorCodeName})."
+				error = if (live) "Cette chaîne ne répond pas pour le moment." else "Lecture impossible (${playbackError.errorCodeName})."
 			}
 		})
+	}
+
+	/** True for a television channel: no beginning, no end, and a source that may simply not answer. */
+	val live: Boolean get() = item?.type == BaseItemKind.TV_CHANNEL || item?.type == BaseItemKind.LIVE_TV_CHANNEL
+
+	/** Called when a channel has shown nothing for too long: says so instead of loading for ever. */
+	fun giveUpIfSilent() {
+		if (live && error == null && (loading || exo.playbackState == Player.STATE_BUFFERING) && exo.currentPosition <= 0) {
+			loading = false
+			exo.stop()
+			error = "Cette chaîne ne répond pas pour le moment."
+		}
 	}
 
 	/** @param syncStartMs position imposed by a SyncPlay group; playback then waits for its signal. */
@@ -251,7 +263,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				launch { nextEpisode = findNextEpisode(loaded) }
 			} catch (err: Exception) {
 				loading = false
-				error = err.message ?: "Lecture impossible."
+				error = if (live) "Cette chaîne ne répond pas pour le moment." else err.message ?: "Lecture impossible."
 			}
 		}
 	}

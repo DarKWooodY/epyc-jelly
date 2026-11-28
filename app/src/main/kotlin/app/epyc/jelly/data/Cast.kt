@@ -160,6 +160,11 @@ object Cast {
 	private fun refreshDevices() {
 		devices = router?.routes.orEmpty()
 			.filter { it.matchesSelector(selector) && !it.isDefault && it.isEnabled }
+			// Films go to screens: a speaker, or a group of speakers, has no picture to show them on
+			.filter { route ->
+				val target = runCatching { com.google.android.gms.cast.CastDevice.getFromBundle(route.extras) }.getOrNull()
+				target == null || target.hasCapability(com.google.android.gms.cast.CastDevice.CAPABILITY_VIDEO_OUT)
+			}
 			.map { Device(it.id, it.name, it) }
 	}
 

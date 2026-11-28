@@ -20,8 +20,8 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
 		// Bump both for every APK that leaves this machine: the code must grow for an update to install
-		versionCode = 38
-		versionName = "0.19.2"
+		versionCode = 39
+		versionName = "0.19.3"
 
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
@@ -83,9 +83,13 @@ android {
 			// TVs, sticks and phones are ARM; x86_64 stays for the emulator, 32-bit x86 has no device left
 			ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
 			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-			signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+			// The key depends on where the build goes, and a key set on the build type would win over the
+			// one of the flavor: none here, each flavor carries its own
+			signingConfig = null
+			val ownKey = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+			productFlavors.getByName("direct").signingConfig = ownKey
 			// The Play bundle is signed with its own upload key once there is one
-			productFlavors.getByName("play").signingConfig = signingConfigs.findByName("play")
+			productFlavors.getByName("play").signingConfig = signingConfigs.findByName("play") ?: ownKey
 		}
 	}
 
