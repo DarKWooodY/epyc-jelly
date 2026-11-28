@@ -16,6 +16,10 @@ object LiveTv {
 	private val api get() = Jelly.api
 	private val userId get() = Jelly.session.value?.userId
 
+	/** The channels as last read, in their order: lets the player move to the one before or after. */
+	var known: List<BaseItemDto> = emptyList()
+		private set
+
 	/** Every channel, favourites first, each with the programme on right now. */
 	suspend fun channels(): List<BaseItemDto> = api.liveTvApi.getLiveTvChannels(
 		userId = userId,
@@ -23,7 +27,18 @@ object LiveTv {
 		enableFavoriteSorting = true,
 		enableUserData = true,
 		fields = listOf(ItemFields.OVERVIEW),
-	).content.items
+	).content.items.also { known = it }
+
+	/** The channel [step] places after [channelId] (before when negative), going round at the ends. */
+	suspend fun neighbour(channelId: UUID, step: Int): BaseItemDto? {
+		if (known.isEmpty()) runCatching { channels() }
+		val at = known.indexOfFirst { it.id == channelId }
+		if (at < 0 || known.size < 2) return null
+		return known[((at + step) % known.size + known.size) % known.size]
+	}
+
+	/** What [channelId] shows right now, when the server has a guide for it. */
+	fun nowOn(channelId: UUID): BaseItemDto? = known.firstOrNull { it.id == channelId }?.currentProgram?.takeIf { it.airProgress() != null }
 
 	/** What [channelIds] show from now and for the next [hours] hours, in the order it airs. */
 	suspend fun guide(channelIds: List<UUID>, hours: Long = 12): Map<UUID, List<BaseItemDto>> {

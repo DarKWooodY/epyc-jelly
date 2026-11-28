@@ -60,6 +60,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -221,6 +222,15 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 		position >= duration - 30_000 || (outro != null && position >= outro.startTicks.ticksToMs)
 	)
 
+	// A channel plays with no beginning and no end: no timeline, and the arrows change channel
+	val live = controller.item?.type == BaseItemKind.TV_CHANNEL || controller.item?.type == BaseItemKind.LIVE_TV_CHANNEL
+	fun zap(step: Int) {
+		val channel = controller.item ?: return
+		scope.launch {
+			app.epyc.jelly.data.LiveTv.neighbour(channel.id, step)?.let { nav.replace(Screen.Player(it.id, fromStart = true)) }
+		}
+	}
+
 	fun playNext() {
 		if (next != null) nav.replace(Screen.Player(next.id, fromStart = true)) else nav.pop()
 	}
@@ -255,9 +265,12 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				}
 				when (event.key) {
 					Key.MediaPlayPause, Key.MediaPlay, Key.MediaPause -> { panel = Panel.None; controller.togglePlay(); overlayVisible = true; true }
-					Key.MediaFastForward -> { controller.seekBy(30_000); overlayVisible = true; true }
-					Key.MediaRewind -> { controller.seekBy(-10_000); overlayVisible = true; true }
-					Key.MediaNext -> { playNext(); true }
+					Key.ChannelUp, Key.PageUp -> if (live) { zap(1); true } else false
+					Key.ChannelDown, Key.PageDown -> if (live) { zap(-1); true } else false
+					Key.MediaFastForward -> { if (!live) controller.seekBy(30_000); overlayVisible = true; true }
+					Key.MediaRewind -> { if (!live) controller.seekBy(-10_000); overlayVisible = true; true }
+					Key.MediaNext -> { if (live) zap(1) else playNext(); true }
+					Key.MediaPrevious -> if (live) { zap(-1); true } else false
 					else -> false
 				}
 			}
@@ -274,8 +287,8 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						}
 						true
 					}
-					Key.DirectionLeft -> { controller.seekBy(-10_000); overlayVisible = true; true }
-					Key.DirectionRight -> { controller.seekBy(30_000); overlayVisible = true; true }
+					Key.DirectionLeft -> { if (!live) controller.seekBy(-10_000); overlayVisible = true; true }
+					Key.DirectionRight -> { if (!live) controller.seekBy(30_000); overlayVisible = true; true }
 					Key.DirectionUp, Key.DirectionDown -> { overlayVisible = true; true }
 					else -> false
 				}
@@ -285,7 +298,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				detectTapGestures(
 					// Touch screens: double tap the left or right half to jump back or forward
 					onDoubleTap = { offset ->
-						controller.seekBy(if (offset.x < size.width / 2) -10_000 else 30_000)
+						if (controller.item?.type != BaseItemKind.TV_CHANNEL) controller.seekBy(if (offset.x < size.width / 2) -10_000 else 30_000)
 						interaction++
 					},
 					onTap = {
@@ -385,6 +398,13 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						if (isEpisode) {
 							T(listOfNotNull(current.episodeCode(), current.name).joinToString(" — "), color = Abyss.TextDim, maxLines = 1)
 						}
+						if (live) app.epyc.jelly.data.LiveTv.nowOn(current.id)?.let { program ->
+							T(
+								listOfNotNull(program.name, app.epyc.jelly.data.airTime(program.startDate, program.endDate)).joinToString("  ·  "),
+								color = Abyss.TextDim,
+								maxLines = 1,
+							)
+						}
 					}
 				}
 
@@ -395,7 +415,10 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						.windowInsetsPadding(WindowInsets.safeDrawing)
 						.padding(start = Edge, end = Edge, bottom = 30.dp),
 				) {
-					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+					if (live) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+						Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Abyss.Heart))
+						T("EN DIRECT", style = Type.Label)
+					} else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 						T(formatClock(position), style = Type.Label)
 						SeekBar(
 							position = position,
@@ -420,7 +443,8 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						)
 					}
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })
+						if (live) PillButton("", icon = Icons.Rounded.SkipPrevious, onClick = { zap(-1) })
+						else PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })
 						PillButton(
 							text = "",
 							icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -428,7 +452,8 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							onClick = { panel = Panel.None; controller.togglePlay() },
 							modifier = Modifier.focusRequester(playFocus),
 						)
-						PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
+						if (live) PillButton("", icon = Icons.Rounded.SkipNext, onClick = { zap(1) })
+						else PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
 						Spacer(Modifier.weight(1f))
 						// On a phone the labels would not fit: the buttons keep their icon only
 						val compactBar = LocalLayout.current.compact || !LocalLayout.current.tv
@@ -468,7 +493,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							PillButton(label("Version"), icon = Icons.Rounded.VideoLibrary, onClick = { panel = Panel.Version })
 						}
 						// The group plays at one speed: no choice while watching together
-						if (!controller.syncMode) {
+						if (!controller.syncMode && !live) {
 							PillButton(
 								text = if (controller.speed != 1f) speedLabel(controller.speed) else "",
 								icon = Icons.Rounded.Speed,

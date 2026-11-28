@@ -178,7 +178,7 @@ fun LiveTvScreen() {
 					"Aucune chaîne pour l'instant.\nLa TV en direct se règle sur le serveur Jellyfin : Tableau de bord › TV en direct, en ajoutant un tuner ou une liste M3U.",
 				)
 				tab == TvTab.Channels -> LazyVerticalGrid(
-					columns = GridCells.Adaptive(if (compact) 300.dp else 340.dp),
+					columns = GridCells.Adaptive(if (compact) 280.dp else 250.dp),
 					horizontalArrangement = Arrangement.spacedBy(12.dp),
 					verticalArrangement = Arrangement.spacedBy(10.dp),
 					contentPadding = PaddingValues(start = Edge, end = Edge, top = 6.dp, bottom = 40.dp),
@@ -404,15 +404,16 @@ private fun ChannelCard(channel: BaseItemDto, focusKey: String, autoFocus: Boole
 			horizontalArrangement = Arrangement.spacedBy(12.dp),
 			modifier = Modifier.fillMaxWidth().background(background).padding(10.dp),
 		) {
-			ChannelLogo(channel, Modifier.size(width = 72.dp, height = 54.dp))
+			ChannelLogo(channel, Modifier.size(width = 64.dp, height = 48.dp))
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 				T(
 					listOfNotNull(channel.channelNumber, channel.name).joinToString("  "),
-					style = Type.Label,
-					color = secondary,
-					maxLines = 1,
+					style = if (program?.name != null) Type.Label else Type.BodyStrong,
+					color = if (program?.name != null) secondary else primary,
+					maxLines = 2,
 				)
-				T(program?.name ?: "Programme inconnu", style = Type.BodyStrong, color = primary, maxLines = 1)
+				// Without a guide there is nothing to say about what is on: the name of the channel is enough
+				if (program?.name != null) T(program.name.orEmpty(), style = Type.BodyStrong, color = primary, maxLines = 1)
 				val progress = program?.airProgress()
 				if (progress != null) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
