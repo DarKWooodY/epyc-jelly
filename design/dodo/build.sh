@@ -14,4 +14,5 @@ shot() { # svg width height output
 shot dodo_icon.svg 512 512 icone-512.png
 shot dodo_header.svg 4096 2304 entete-4096x2304.png
 shot dodo_mark.svg 512 512 dodo-transparent-512.png
+shot kofi_cover.svg 1800 600 kofi-couverture-1800x600.png
 echo "dodo assets rebuilt"
