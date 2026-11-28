@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -233,11 +235,6 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	}
 
 	BackHandler(enabled = panel != Panel.None || (overlayVisible && controller.playing)) {
-		if (panel == Panel.SubtitleSearch) {
-			// The search was opened from the subtitles: Back returns there
-			panel = Panel.Subtitles
-			return@BackHandler
-		}
 		// One press goes straight back to the picture, whether a panel is open or only the controls
 		panel = Panel.None
 		overlayVisible = false
@@ -441,7 +438,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						if (controller.audioStreams.size > 1) {
 							PillButton(label("Audio"), icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
 						}
-						if (controller.subtitleStreams.isNotEmpty()) {
+						if (controller.subtitleStreams.isNotEmpty() || !controller.offline) {
 							PillButton(label("Sous-titres"), icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
 						}
 						if (!controller.offline) PillButton(
@@ -702,25 +699,23 @@ private fun TrackPanel(
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
 		// With many languages the current one can be far down: the list opens on it so it can take the focus
-		val lead = if (allowNone) 8 + (if (onSearch != null) 1 else 0) else 0
 		val ordered = remember(streams) { Settings.orderByLanguage(streams, { it.language }, { it.trackTitle() }) }
-		val current = ordered.indexOfFirst { it.index == selected }
-		val listState = androidx.compose.foundation.lazy.rememberLazyListState(
-			// The row that takes the focus (the current language, or "off") must be on screen from the start
-			initialFirstVisibleItemIndex = ((if (current >= 0) lead + current else lead - 1) - 4).coerceAtLeast(0),
-		)
-		LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+		// All the rows are laid out at once (a few dozen at most): the arrows always reach the next one
+		Column(
+			verticalArrangement = Arrangement.spacedBy(4.dp),
+			modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+		) {
 			// Look of the subtitles, changed on the spot: the picture behind shows the result
 			if (allowNone) {
-				item { T("APPARENCE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)) }
-				item {
+				run { T("APPARENCE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)) }
+				run {
 					val sizes = Settings.subtitleSizeChoices
 					val at = sizes.indexOfFirst { it.value == Settings.subtitleSize }.coerceAtLeast(0)
 					TrackRow("Taille · ${sizes[at].label}", selected = false, autoFocus = false) {
 						Settings.saveSubtitleSize(sizes[(at + 1) % sizes.size].value)
 					}
 				}
-				item {
+				run {
 					val backgrounds = Settings.subtitleBackgroundChoices
 					val at = backgrounds.indexOfFirst { it.value == Settings.subtitleBackground }.coerceAtLeast(0)
 					TrackRow("Fond · ${backgrounds[at].label}", selected = false, autoFocus = false) {
@@ -728,7 +723,7 @@ private fun TrackPanel(
 					}
 				}
 				// Out of step with the voices: half a second at a time, for this title only
-				item {
+				run {
 					val shown = when {
 						delayMs == 0L -> "aucun"
 						delayMs > 0 -> "+" + (delayMs / 1000f).toString().replace('.', ',') + " s (plus tard)"
@@ -736,15 +731,15 @@ private fun TrackPanel(
 					}
 					T("DÉCALAGE · ${shown.uppercase()}", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp))
 				}
-				item { TrackRow("Afficher plus tôt  (−0,25 s)", selected = false, autoFocus = false) { onShift(-250) } }
-				item { TrackRow("Afficher plus tard  (+0,25 s)", selected = false, autoFocus = false) { onShift(250) } }
-				item { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
-				if (onSearch != null) item { TrackRow("Chercher sur Internet…", selected = false, autoFocus = false, onClick = onSearch) }
+				run { TrackRow("Afficher plus tôt  (−0,25 s)", selected = false, autoFocus = false) { onShift(-250) } }
+				run { TrackRow("Afficher plus tard  (+0,25 s)", selected = false, autoFocus = false) { onShift(250) } }
+				run { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
+				if (onSearch != null) run { TrackRow("Chercher sur Internet…", selected = false, autoFocus = false, onClick = onSearch) }
 			}
-			if (allowNone) item {
+			if (allowNone) run {
 				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
 			}
-			items(ordered, key = { it.index }) { stream ->
+			ordered.forEach { stream ->
 				TrackRow(
 					label = stream.trackTitle(),
 					detail = stream.trackDetail(),
@@ -799,14 +794,17 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 			color = Abyss.TextDim,
 			modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 8.dp),
 		)
-		LazyColumn(contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			item {
+		Column(
+			verticalArrangement = Arrangement.spacedBy(4.dp),
+			modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+		) {
+			run {
 				val at = searchLanguages.indexOfFirst { it.first == language }.coerceAtLeast(0)
 				TrackRow("Langue · ${searchLanguages[at].second}", selected = false, autoFocus = true) {
 					if (!fetching) language = searchLanguages[(at + 1) % searchLanguages.size].first
 				}
 			}
-			items(results.orEmpty(), key = { it.id ?: it.hashCode().toString() }) { found ->
+			results.orEmpty().forEach { found ->
 				val details = listOfNotNull(
 					found.providerName,
 					found.format?.uppercase(),
@@ -840,7 +838,6 @@ private class ChoiceRow(val label: String, val selected: Boolean, val onClick: (
 @Composable
 private fun ChoicePanel(title: String, rows: List<ChoiceRow>) {
 	val start = remember { rows.indexOfFirst { it.selected }.coerceAtLeast(0) }
-	val state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = (start - 2).coerceAtLeast(0))
 	Column(
 		modifier = Modifier
 			.padding(end = 32.dp)
@@ -851,8 +848,11 @@ private fun ChoicePanel(title: String, rows: List<ChoiceRow>) {
 			.padding(vertical = 18.dp),
 	) {
 		T(title, style = Type.Title, modifier = Modifier.padding(start = 24.dp, bottom = 8.dp))
-		LazyColumn(state = state, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-			items(rows.size) { index ->
+		Column(
+			verticalArrangement = Arrangement.spacedBy(4.dp),
+			modifier = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
+		) {
+			repeat(rows.size) { index ->
 				val row = rows[index]
 				TrackRow(row.label, row.selected, autoFocus = index == start, onClick = row.onClick)
 			}
