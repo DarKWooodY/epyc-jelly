@@ -445,4 +445,13 @@
 	<string name="you_joined">Tu as rejoint « %1$s »</string>
 	<string name="track_number">Piste %1$d</string>
 	<string name="none_lower">aucun</string>
+	<string name="sort_choice">Tri · %1$s</string>
+	<string name="filter_choice">Filtre · %1$s</string>
+	<string name="genre_choice">Genre · %1$s</string>
+	<string name="minutes_remaining">reste %1$d min</string>
+	<string name="chapter_number">Chapitre %1$d</string>
+	<string name="format_name">Format : %1$s</string>
+	<string name="version_number">Version %1$d</string>
+	<string name="version_name">Version %1$s</string>
+	<string name="version_is_available">Version %1$s disponible</string>
 </resources>

@@ -565,7 +565,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	/** Chapters of the title, in milliseconds from its start. */
 	val chapters: List<Pair<String, Long>>
 		get() = item?.chapters.orEmpty().mapIndexed { index, chapter ->
-			(chapter.name?.takeIf { it.isNotBlank() } ?: "Chapitre ${index + 1}") to chapter.startPositionTicks.ticksToMs
+			(chapter.name?.takeIf { it.isNotBlank() } ?: str(R.string.chapter_number, index + 1)) to chapter.startPositionTicks.ticksToMs
 		}
 
 	fun selectAudio(index: Int) {

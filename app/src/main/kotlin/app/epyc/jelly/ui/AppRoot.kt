@@ -67,7 +67,7 @@ fun AppRoot() {
 	}
 
 	val context = LocalContext.current
-	val isTv = remember { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+	val isTv = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) && !DeepLink.asPhone
 
 	BoxWithConstraints(Modifier.fillMaxSize().background(Abyss.Background)) {
 		val layout = when {
@@ -150,6 +150,28 @@ private fun SignedIn() {
 		if (showMusic) {
 			DeepLink.openMusic = false
 			if (app.epyc.jelly.data.Music.active && nav.current.screen != Screen.Music) nav.push(Screen.Music)
+		}
+	}
+
+	// Debug builds: a test link opens one screen directly
+	val shown = DeepLink.show
+	LaunchedEffect(shown) {
+		if (shown != null) {
+			DeepLink.show = null
+			val parts = shown.split(":")
+			nav.menuItem = null
+			nav.syncPanel = false
+			nav.home()
+			when (parts[0]) {
+				"profile" -> nav.push(Screen.Profile)
+				"downloads" -> nav.push(Screen.Downloads)
+				"search" -> nav.push(Screen.Search)
+				"activity" -> nav.push(Screen.Activity)
+				"livetv" -> nav.push(Screen.LiveTv)
+				"sync" -> nav.syncPanel = true
+				"library" -> app.epyc.jelly.ui.screens.HomeStore.views.getOrNull(parts.getOrNull(1)?.toIntOrNull() ?: 0)?.let { nav.open(it) }
+				"album" -> runCatching { java.util.UUID.fromString(parts[1]) }.getOrNull()?.let { nav.push(Screen.Album(it)) }
+			}
 		}
 	}
 

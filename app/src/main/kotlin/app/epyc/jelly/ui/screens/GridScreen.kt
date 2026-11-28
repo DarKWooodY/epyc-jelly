@@ -331,8 +331,8 @@ private fun LibraryFilters(
 	onPick: (String) -> Unit,
 ) {
 	Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-		PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { onPick("sort") })
-		PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { onPick("filter") })
-		if (hasGenres) PillButton("Genre · ${genre ?: str(R.string.all_2)}", focusKey = "genre", prominent = genre != null, onClick = { onPick("genre") })
+		PillButton(str(R.string.sort_choice, sort.label), focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { onPick("sort") })
+		PillButton(str(R.string.filter_choice, filter.label), focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { onPick("filter") })
+		if (hasGenres) PillButton(str(R.string.genre_choice, genre ?: str(R.string.all_2)), focusKey = "genre", prominent = genre != null, onClick = { onPick("genre") })
 	}
 }

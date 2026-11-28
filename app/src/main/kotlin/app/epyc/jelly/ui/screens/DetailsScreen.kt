@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -212,7 +213,8 @@ fun DetailsScreen(id: UUID) {
 							.padding(top = 6.dp)
 							.onFocusChanged { if (it.hasFocus) scope.launch { listState.animateScrollToItem(0) } }
 							// Too many buttons for the width of a phone: they scroll sideways there
-							.then(if (LocalLayout.current.compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
+							// On a wide screen the buttons may run past the column of text: translated labels are longer
+							.then(if (LocalLayout.current.compact) Modifier.horizontalScroll(rememberScrollState()) else Modifier.wrapContentWidth(Alignment.Start, unbounded = true)),
 					) {
 						if (playTarget != null) {
 							val code = if (current.type == BaseItemKind.SERIES) playTarget.episodeCode() else null

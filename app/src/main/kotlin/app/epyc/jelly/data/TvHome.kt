@@ -47,6 +47,12 @@ object DeepLink {
 	/** Set by the link that opens live television. */
 	var openLiveTv by mutableStateOf(false)
 
+	/** Debug builds only: behave as a phone or a tablet even on a TV. */
+	var asPhone by mutableStateOf(false)
+
+	/** Debug builds only: the screen a test link asked for ("profile", "library:1", "album:<id>"…). */
+	var show by mutableStateOf<String?>(null)
+
 	fun uri(itemId: UUID, play: Boolean): Uri = "epycjelly://item/$itemId?play=${if (play) 1 else 0}".toUri()
 
 	fun handle(intent: Intent?) {
@@ -63,6 +69,18 @@ object DeepLink {
 		}
 		if (data.scheme == "epycjelly" && data.host == "music") {
 			openMusic = true
+			intent.data = null
+			return
+		}
+		if (data.scheme == "epycjelly" && data.host == "phone" && app.epyc.jelly.BuildConfig.DEBUG) {
+			// Test hook of the debug build: a TV emulator resized to a phone or a tablet shows what those devices show
+			asPhone = true
+			intent.data = null
+			return
+		}
+		if (data.scheme == "epycjelly" && data.host == "show" && app.epyc.jelly.BuildConfig.DEBUG) {
+			// Test hook of the debug build: opens a screen directly, to take the pictures of the store
+			show = data.pathSegments.joinToString(":")
 			intent.data = null
 			return
 		}

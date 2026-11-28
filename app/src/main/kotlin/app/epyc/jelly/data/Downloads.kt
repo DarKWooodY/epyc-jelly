@@ -266,7 +266,7 @@ object Downloads {
 			when {
 				remaining < 0 -> null
 				remaining < 60 -> str(R.string.less_than_a_minute)
-				remaining < 3600 -> "reste ${remaining / 60 + 1} min"
+				remaining < 3600 -> str(R.string.minutes_remaining, remaining / 60 + 1)
 				else -> str(R.string.time_left_hours, remaining / 3600, (remaining % 3600) / 60)
 			},
 		).joinToString(" · ")

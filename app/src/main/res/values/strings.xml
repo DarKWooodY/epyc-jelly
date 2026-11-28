@@ -446,4 +446,13 @@
 	<string name="you_joined">You joined “%1$s”</string>
 	<string name="track_number">Track %1$d</string>
 	<string name="none_lower">none</string>
+	<string name="sort_choice">Sort · %1$s</string>
+	<string name="filter_choice">Filter · %1$s</string>
+	<string name="genre_choice">Genre · %1$s</string>
+	<string name="minutes_remaining">%1$d min left</string>
+	<string name="chapter_number">Chapter %1$d</string>
+	<string name="format_name">Format: %1$s</string>
+	<string name="version_number">Version %1$d</string>
+	<string name="version_name">Version %1$s</string>
+	<string name="version_is_available">Version %1$s available</string>
 </resources>

@@ -445,4 +445,13 @@
 	<string name="you_joined">Du bist „%1$s“ beigetreten</string>
 	<string name="track_number">Spur %1$d</string>
 	<string name="none_lower">keiner</string>
+	<string name="sort_choice">Sortierung · %1$s</string>
+	<string name="filter_choice">Filter · %1$s</string>
+	<string name="genre_choice">Genre · %1$s</string>
+	<string name="minutes_remaining">noch %1$d Min.</string>
+	<string name="chapter_number">Kapitel %1$d</string>
+	<string name="format_name">Format: %1$s</string>
+	<string name="version_number">Version %1$d</string>
+	<string name="version_name">Version %1$s</string>
+	<string name="version_is_available">Version %1$s verfügbar</string>
 </resources>

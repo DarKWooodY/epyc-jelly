@@ -101,7 +101,7 @@ object Cast {
 	/** Casting is offered on phones and tablets that have Google Play services; a TV is a target, not a remote. */
 	fun offered(context: Context): Boolean {
 		if (forced) return true
-		if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) return false
+		if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) && !DeepLink.asPhone) return false
 		return runCatching {
 			GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS
 		}.getOrDefault(false)

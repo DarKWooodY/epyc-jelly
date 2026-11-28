@@ -1,27 +1,31 @@
 # Mise en ligne sur Google Play — où on en est
 
-État au 28 novembre 2026, version 0.16.2.
+État au 28 novembre 2026, version 0.21.
 
 ## Ce qui est prêt
 
 | Élément | État |
 |---|---|
+| Compte Google dédié et compte développeur « Dodo Epyc Apps » | Créés par le propriétaire ; vérification d'identité en cours le 28 novembre |
 | Variante « Play Store » de l'appli (`gradlew distPlay`) | Faite : sans mise à jour intégrée ni permission d'installer des paquets, que Google interdit |
 | Format demandé par Google (bundle `.aab`) | Fait : `dist/EPYC-Jelly-<version>-play.aab` |
+| Clé d'envoi Play | Créée, hors du dépôt. Le bundle est signé avec elle (vérifié). À sauvegarder ailleurs que sur le PC |
 | Version d'Android ciblée | Android 16 (API 36), à jour |
 | Bibliothèques natives 64 bits alignées sur 16 Ko | Vérifié sur l'APK |
-| Textes de la fiche, français et anglais | `fiche-play-store.md` |
+| Langues de l'appli | Anglais (base), français, espagnol, allemand |
+| Textes de la fiche, dans les quatre langues | `fiche-play-store.md` |
 | Politique de confidentialité | `confidentialite.md` |
 | Icône 512, image de présentation 1024×500, bannière TV | `visuels/` |
+| Serveur de démonstration local, films libres uniquement | Sur le PC de développement ; sert aux captures |
+| Captures TV, téléphone et tablette par langue | `captures/`, refaites par `captures/all.sh` |
+| Icône et en-tête du compte développeur | `dodo-epyc-apps/` |
 
-## Ce qui bloque une mise en ligne immédiate
+## Ce qui reste avant la mise en ligne
 
-1. **Compte développeur.** À créer par toi : 25 $, vérification d'identité (pièce d'identité), quelques jours de délai possibles.
-2. **Test fermé obligatoire.** Un compte personnel créé après novembre 2023 doit faire tester l'appli par au moins 12 personnes inscrites pendant 14 jours d'affilée avant de pouvoir demander la mise en production. Les comptes « organisation » en sont dispensés, mais demandent une société et un numéro D-U-N-S.
-3. **Clé de signature Play.** L'appli est aujourd'hui signée avec une copie de la clé de débogage, que Google refuse. Il faut créer une vraie clé d'envoi.
-4. **Serveur de démonstration.** Google examine l'appli : il lui faut un serveur Jellyfin joignable et un compte de test, avec du contenu libre de droits.
-5. **Captures d'écran.** Elles ne doivent pas montrer d'affiches de films ou de séries du commerce. À faire sur la bibliothèque de démonstration (films libres de la fondation Blender, comme le fait l'appli officielle).
-6. **Vidéo du téléchargement hors ligne.** Demandée par Google pour autoriser le service qui télécharge en arrière-plan.
+1. **Test fermé obligatoire.** Un compte personnel créé après novembre 2023 doit faire tester l'appli par au moins 12 personnes inscrites pendant 14 jours d'affilée avant de pouvoir demander la mise en production.
+2. **Serveur de démonstration joignable par Google.** Celui des captures ne tourne que sur le PC de développement. Pour l'examen, Google a besoin d'une adresse accessible depuis Internet et d'un compte de test.
+3. **Vidéos demandées par Google** pour les deux services en arrière-plan : un téléchargement hors ligne, et la musique qui continue en arrière-plan.
+4. **Bouton de don**, et la vérification du statut « professionnel » qu'il peut entraîner.
 
 ## Licence : le dépôt ne peut pas devenir privé en l'état
 
@@ -41,10 +45,10 @@ Tant qu'ils sont là, publier l'appli en gardant le code secret serait une viola
 
 ## Ordre des étapes
 
-1. Créer le compte Google dédié puis le compte développeur.
-2. Créer la clé d'envoi et la ranger hors du dépôt.
-3. Monter le serveur de démonstration et sa bibliothèque libre de droits.
-4. Faire les captures (téléphone, tablette, TV) et la vidéo du téléchargement.
-5. Créer la fiche, remplir les formulaires, envoyer le bundle en test fermé.
-6. Recruter 12 testeurs, attendre 14 jours.
+1. Attendre la validation d'identité du compte développeur.
+2. Créer l'appli dans la Play Console, avec l'anglais comme langue par défaut, puis ajouter les trois traductions de la fiche.
+3. Envoyer le bundle en test interne, vérifier l'installation depuis le Play Store.
+4. Mettre un serveur de démonstration en ligne pour l'examen, tourner les deux vidéos.
+5. Remplir les formulaires (sécurité des données, classification, déclarations de services).
+6. Passer en test fermé, recruter 12 testeurs, attendre 14 jours.
 7. Demander l'accès à la production.

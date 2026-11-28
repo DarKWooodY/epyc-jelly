@@ -528,7 +528,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				scaleNotice = null
 			}
 			Box(Modifier.align(Alignment.TopCenter).padding(top = 28.dp).glassPanel().background(PanelFill).padding(horizontal = 22.dp, vertical = 12.dp)) {
-				T("Format : $name", style = Type.BodyStrong)
+				T(str(R.string.format_name, name), style = Type.BodyStrong)
 			}
 		}
 
@@ -591,7 +591,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			else if (panel == Panel.Version) ChoicePanel(
 				title = str(R.string.version),
 				rows = controller.versions.mapIndexed { index, version ->
-					ChoiceRow(version.name?.takeIf { it.isNotBlank() } ?: "Version ${index + 1}", version.id == controller.media?.id) {
+					ChoiceRow(version.name?.takeIf { it.isNotBlank() } ?: str(R.string.version_number, index + 1), version.id == controller.media?.id) {
 						controller.selectVersion(version.id)
 						panel = Panel.None
 						overlayVisible = false

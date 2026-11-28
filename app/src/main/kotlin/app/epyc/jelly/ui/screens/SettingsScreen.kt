@@ -308,7 +308,7 @@ fun ProfileScreen() {
 						Jelly.logout()
 					},
 				)
-				T("Version ${BuildConfig.VERSION_NAME}", color = Abyss.TextFaint, style = Type.Caption)
+				T(str(R.string.version_name, BuildConfig.VERSION_NAME), color = Abyss.TextFaint, style = Type.Caption)
 			}
 
 			LazyColumn(
@@ -441,7 +441,7 @@ fun ProfileScreen() {
 						val status = when (val state = Updater.state) {
 							Updater.State.Checking -> str(R.string.checking)
 							Updater.State.UpToDate -> str(R.string.you_have_the_latest_version)
-							is Updater.State.Available -> "Version ${state.release.version} disponible"
+							is Updater.State.Available -> str(R.string.version_is_available, state.release.version)
 							is Updater.State.Downloading -> str(R.string.downloading)
 							else -> str(R.string.installed_version, BuildConfig.VERSION_NAME)
 						}

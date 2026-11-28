@@ -445,4 +445,13 @@
 	<string name="you_joined">Te has unido a «%1$s»</string>
 	<string name="track_number">Pista %1$d</string>
 	<string name="none_lower">ninguno</string>
+	<string name="sort_choice">Orden · %1$s</string>
+	<string name="filter_choice">Filtro · %1$s</string>
+	<string name="genre_choice">Género · %1$s</string>
+	<string name="minutes_remaining">quedan %1$d min</string>
+	<string name="chapter_number">Capítulo %1$d</string>
+	<string name="format_name">Formato: %1$s</string>
+	<string name="version_number">Versión %1$d</string>
+	<string name="version_name">Versión %1$s</string>
+	<string name="version_is_available">Versión %1$s disponible</string>
 </resources>
