@@ -125,7 +125,7 @@ fun DownloadDialog(target: DownloadTarget) {
 			icon = Icons.Rounded.Download,
 			selected = quality.label == Settings.downloadQuality,
 			detail = when {
-				size > 0 -> str(R.string.about_size, formatBytes(size)) + if (quality.kbps == null) str(R.string.file_as_it_is) else str(R.string.converted_by_the_server_2)
+				size > 0 -> str(R.string.about_size, formatBytes(size)) + if (quality.kbps == null) str(R.string.file_as_it_is) else str(R.string.converted_by_the_server)
 				quality.kbps == null -> str(R.string.file_as_it_is_the_best_quality)
 				else -> str(R.string.converted_by_the_server_smaller)
 			},
