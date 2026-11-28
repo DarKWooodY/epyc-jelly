@@ -455,4 +455,18 @@
 	<string name="version_number">Version %1$d</string>
 	<string name="version_name">Version %1$s</string>
 	<string name="version_is_available">Version %1$s available</string>
+	<string name="about_title">About and legal</string>
+	<string name="about_row_hint">Licences, privacy, credits</string>
+	<string name="about_maker">© 2026 Dodo Epyc Apps. A player for a Jellyfin server that you run or have access to.</string>
+	<string name="about_independent_title">Independent project</string>
+	<string name="about_independent">EPYC Jelly is not affiliated with, endorsed or sponsored by the Jellyfin project. “Jellyfin” is a name of its respective owners, used here only to say what the app connects to.</string>
+	<string name="about_licence_title">Licence and source code</string>
+	<string name="about_licence">EPYC Jelly is free software, distributed under the GNU General Public License version 2. You may use, study, share and modify it under the terms of that licence. The complete source code is available at:</string>
+	<string name="about_privacy_title">Privacy</string>
+	<string name="about_privacy">The app collects nothing for its maker: no ads, no trackers, no analytics. It only talks to the Jellyfin server you choose, and to your TV when you cast. Your sign-in and settings stay on this device and on that server. Full policy:</string>
+	<string name="about_content_title">Content</string>
+	<string name="about_content">The app provides no film, show, music or channel. It plays what is on the server you connect to; you are responsible for having the right to watch or listen to it.</string>
+	<string name="about_components_title">Open-source components</string>
+	<string name="about_warranty_title">No warranty</string>
+	<string name="about_warranty">This program is provided “as is”, without warranty of any kind, to the extent permitted by law. See the licence for details.</string>
 </resources>

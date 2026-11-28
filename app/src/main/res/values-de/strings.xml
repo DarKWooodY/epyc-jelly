@@ -454,4 +454,18 @@
 	<string name="version_number">Version %1$d</string>
 	<string name="version_name">Version %1$s</string>
 	<string name="version_is_available">Version %1$s verfügbar</string>
+	<string name="about_title">Info und Rechtliches</string>
+	<string name="about_row_hint">Lizenzen, Datenschutz, Mitwirkende</string>
+	<string name="about_maker">© 2026 Dodo Epyc Apps. Ein Player für einen Jellyfin-Server, den du betreibst oder auf den du Zugriff hast.</string>
+	<string name="about_independent_title">Unabhängiges Projekt</string>
+	<string name="about_independent">EPYC Jelly steht in keiner Verbindung zum Jellyfin-Projekt und wird von ihm weder unterstützt noch gesponsert. „Jellyfin“ ist ein Name seiner jeweiligen Inhaber und wird hier nur verwendet, um zu sagen, womit sich die App verbindet.</string>
+	<string name="about_licence_title">Lizenz und Quellcode</string>
+	<string name="about_licence">EPYC Jelly ist freie Software und wird unter der GNU General Public License Version 2 verbreitet. Du darfst sie gemäß dieser Lizenz nutzen, untersuchen, weitergeben und verändern. Der vollständige Quellcode ist hier verfügbar:</string>
+	<string name="about_privacy_title">Datenschutz</string>
+	<string name="about_privacy">Die App sammelt nichts für ihren Herausgeber: keine Werbung, keine Tracker, keine Statistiken. Sie spricht nur mit dem Jellyfin-Server, den du wählst, und beim Übertragen mit deinem Fernseher. Deine Anmeldung und Einstellungen bleiben auf diesem Gerät und auf diesem Server. Vollständige Erklärung:</string>
+	<string name="about_content_title">Inhalte</string>
+	<string name="about_content">Die App liefert keine Filme, Serien, Musik oder Sender. Sie spielt ab, was auf dem Server liegt, mit dem du dich verbindest; du bist dafür verantwortlich, dass du es ansehen oder anhören darfst.</string>
+	<string name="about_components_title">Open-Source-Komponenten</string>
+	<string name="about_warranty_title">Keine Gewährleistung</string>
+	<string name="about_warranty">Dieses Programm wird „wie besehen“ ohne jegliche Gewährleistung bereitgestellt, soweit gesetzlich zulässig. Einzelheiten stehen in der Lizenz.</string>
 </resources>

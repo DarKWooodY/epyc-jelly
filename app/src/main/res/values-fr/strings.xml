@@ -454,4 +454,18 @@
 	<string name="version_number">Version %1$d</string>
 	<string name="version_name">Version %1$s</string>
 	<string name="version_is_available">Version %1$s disponible</string>
+	<string name="about_title">À propos et mentions légales</string>
+	<string name="about_row_hint">Licences, confidentialité, crédits</string>
+	<string name="about_maker">© 2026 Dodo Epyc Apps. Un lecteur pour un serveur Jellyfin que tu gères ou auquel tu as accès.</string>
+	<string name="about_independent_title">Projet indépendant</string>
+	<string name="about_independent">EPYC Jelly n\'est ni affilié au projet Jellyfin, ni approuvé ou soutenu par lui. « Jellyfin » est un nom appartenant à ses détenteurs, utilisé ici uniquement pour dire à quoi l\'application se connecte.</string>
+	<string name="about_licence_title">Licence et code source</string>
+	<string name="about_licence">EPYC Jelly est un logiciel libre, distribué sous la licence publique générale GNU (GPL) version 2. Tu peux l\'utiliser, l\'étudier, le partager et le modifier selon les termes de cette licence. Le code source complet est disponible ici :</string>
+	<string name="about_privacy_title">Confidentialité</string>
+	<string name="about_privacy">L\'application ne collecte rien pour son éditeur : aucune publicité, aucun traqueur, aucune statistique. Elle ne parle qu\'au serveur Jellyfin que tu choisis, et à ta TV quand tu diffuses. Ta connexion et tes réglages restent sur cet appareil et sur ce serveur. Politique complète :</string>
+	<string name="about_content_title">Contenus</string>
+	<string name="about_content">L\'application ne fournit aucun film, aucune série, aucune musique ni aucune chaîne. Elle lit ce qui se trouve sur le serveur auquel tu te connectes ; il t\'appartient d\'avoir le droit de le regarder ou de l\'écouter.</string>
+	<string name="about_components_title">Composants libres utilisés</string>
+	<string name="about_warranty_title">Absence de garantie</string>
+	<string name="about_warranty">Ce programme est fourni « tel quel », sans garantie d\'aucune sorte, dans les limites permises par la loi. Voir la licence pour le détail.</string>
 </resources>

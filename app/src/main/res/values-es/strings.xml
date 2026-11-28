@@ -454,4 +454,18 @@
 	<string name="version_number">Versión %1$d</string>
 	<string name="version_name">Versión %1$s</string>
 	<string name="version_is_available">Versión %1$s disponible</string>
+	<string name="about_title">Acerca de y avisos legales</string>
+	<string name="about_row_hint">Licencias, privacidad, créditos</string>
+	<string name="about_maker">© 2026 Dodo Epyc Apps. Un reproductor para un servidor Jellyfin que gestionas o al que tienes acceso.</string>
+	<string name="about_independent_title">Proyecto independiente</string>
+	<string name="about_independent">EPYC Jelly no está afiliado al proyecto Jellyfin, ni cuenta con su aprobación o patrocinio. «Jellyfin» es un nombre de sus respectivos titulares, usado aquí solo para indicar a qué se conecta la aplicación.</string>
+	<string name="about_licence_title">Licencia y código fuente</string>
+	<string name="about_licence">EPYC Jelly es software libre, distribuido bajo la Licencia Pública General de GNU (GPL) versión 2. Puedes usarlo, estudiarlo, compartirlo y modificarlo según los términos de esa licencia. El código fuente completo está disponible en:</string>
+	<string name="about_privacy_title">Privacidad</string>
+	<string name="about_privacy">La aplicación no recoge nada para su editor: sin publicidad, sin rastreadores, sin estadísticas. Solo habla con el servidor Jellyfin que elijas, y con tu tele cuando envías. Tu sesión y tus ajustes se quedan en este dispositivo y en ese servidor. Política completa:</string>
+	<string name="about_content_title">Contenidos</string>
+	<string name="about_content">La aplicación no ofrece ninguna película, serie, música ni canal. Reproduce lo que hay en el servidor al que te conectas; eres responsable de tener derecho a verlo o escucharlo.</string>
+	<string name="about_components_title">Componentes de código abierto</string>
+	<string name="about_warranty_title">Sin garantía</string>
+	<string name="about_warranty">Este programa se ofrece «tal cual», sin garantía de ningún tipo, en la medida permitida por la ley. Consulta la licencia para más detalles.</string>
 </resources>

@@ -7,3 +7,10 @@ local.properties
 build/
 captures/
 dist/
+
+# Store pictures: large, rebuilt by store/captures/all.sh and planches.py
+store/captures/en/
+store/captures/fr/
+store/captures/es/
+store/captures/de/
+store/planches/

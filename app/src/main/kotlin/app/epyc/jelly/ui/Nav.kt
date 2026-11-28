@@ -43,6 +43,7 @@ sealed interface Screen {
 	data class MusicBrowse(val viewId: UUID, val title: String, val kind: String) : Screen
 	data object Music : Screen
 	data object LiveTv : Screen
+	data object About : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen

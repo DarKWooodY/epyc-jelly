@@ -168,6 +168,7 @@ private fun SignedIn() {
 				"search" -> nav.push(Screen.Search)
 				"activity" -> nav.push(Screen.Activity)
 				"livetv" -> nav.push(Screen.LiveTv)
+				"about" -> nav.push(Screen.About)
 				"sync" -> nav.syncPanel = true
 				"library" -> app.epyc.jelly.ui.screens.HomeStore.views.getOrNull(parts.getOrNull(1)?.toIntOrNull() ?: 0)?.let { nav.open(it) }
 				"album" -> runCatching { java.util.UUID.fromString(parts[1]) }.getOrNull()?.let { nav.push(Screen.Album(it)) }
@@ -219,6 +220,7 @@ private fun SignedIn() {
 						is Screen.Album -> app.epyc.jelly.ui.screens.AlbumScreen(screen.id)
 						Screen.Music -> app.epyc.jelly.ui.screens.NowPlayingScreen()
 					Screen.LiveTv -> app.epyc.jelly.ui.screens.LiveTvScreen()
+					Screen.About -> app.epyc.jelly.ui.screens.AboutScreen()
 						is Screen.Artist -> app.epyc.jelly.ui.screens.ArtistScreen(screen.id)
 						is Screen.MusicBrowse -> app.epyc.jelly.ui.screens.MusicBrowseScreen(screen.viewId, screen.title, screen.kind)
 						is Screen.Grid -> GridScreen(screen.source)

@@ -449,6 +449,9 @@ fun ProfileScreen() {
 							scope.launch { Updater.check(manual = true) }
 						}
 					}
+					item {
+						SettingRow(str(R.string.about_title), str(R.string.about_row_hint), str(R.string.view)) { nav.push(Screen.About) }
+					}
 				}
 			}
 		}
