@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -79,7 +80,7 @@ object Updater {
 			.onFailure { Timber.w(it, "Update check failed") }
 			.getOrNull()
 		state = when {
-			latest == null -> if (manual) State.Failed("Impossible de joindre le serveur de mises à jour.") else State.Idle
+			latest == null -> if (manual) State.Failed(str(R.string.could_not_reach_the_update_server)) else State.Idle
 			isNewer(latest.version, BuildConfig.VERSION_NAME) -> State.Available(latest)
 			else -> if (manual) State.UpToDate else State.Idle
 		}
@@ -146,8 +147,8 @@ object Updater {
 			// Remembered: the installation goes on by itself once the viewer comes back from the settings
 			if (opened) awaitingPermission = release
 			state = State.Failed(
-				if (opened) "Autorise EPYC Jelly à installer des applications : la mise à jour continuera toute seule au retour."
-				else "Autorise d'abord EPYC Jelly dans les réglages de l'appareil : Applications inconnues (sur Fire TV : Ma Fire TV → Options pour les développeurs → Installer des applications inconnues)."
+				if (opened) str(R.string.allow_epyc_jelly_to_install_apps_the_update)
+				else str(R.string.first_allow_epyc_jelly_in_the_device_setting)
 			)
 			return
 		}
@@ -157,7 +158,7 @@ object Updater {
 			.onFailure { Timber.w(it, "Update download failed") }
 			.getOrNull()
 		if (file == null) {
-			state = State.Failed("Le téléchargement de la mise à jour a échoué.")
+			state = State.Failed(str(R.string.the_update_could_not_be_downloaded))
 			return
 		}
 
@@ -166,7 +167,7 @@ object Updater {
 			.setDataAndType(uri, "application/vnd.android.package-archive")
 			.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
 		state = if (runCatching { context.startActivity(intent) }.isSuccess) State.Available(release)
-		else State.Failed("Impossible d'ouvrir l'installateur du système.")
+		else State.Failed(str(R.string.could_not_open_the_system_installer))
 	}
 
 	private suspend fun download(context: Context, release: Release): File = withContext(Dispatchers.IO) {

@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.LocalTime
@@ -38,7 +39,7 @@ fun BaseItemDto.episodeCode(): String? {
 	val episode = indexNumber
 	return when {
 		season != null && episode != null -> "S$season · E$episode"
-		episode != null -> "Épisode $episode"
+		episode != null -> str(R.string.episode_number, episode)
 		else -> null
 	}
 }
@@ -55,7 +56,7 @@ fun BaseItemDto.remainingLabel(): String? {
 	val position = userData?.playbackPositionTicks ?: 0
 	if (position <= 0) return null
 	val minutes = ((total - position) / TICKS_PER_MINUTE).toInt().coerceAtLeast(1)
-	return if (minutes >= 60) "${minutes / 60} h ${minutes % 60} min restantes" else "$minutes min restantes"
+	return if (minutes >= 60) str(R.string.hours_minutes_left, minutes / 60, minutes % 60) else str(R.string.minutes_left, minutes)
 }
 
 fun BaseItemDto.endsAt(): String? {
@@ -63,7 +64,7 @@ fun BaseItemDto.endsAt(): String? {
 	val position = userData?.playbackPositionTicks ?: 0
 	val remainingSeconds = (total - position) / 10_000_000L
 	val end = LocalTime.now().plusSeconds(remainingSeconds)
-	return "Fin à " + end.format(DateTimeFormatter.ofPattern("HH:mm"))
+	return str(R.string.ends_at, end.format(DateTimeFormatter.ofPattern("HH:mm")))
 }
 
 /** Title shown as the main line of a card. */
@@ -78,7 +79,16 @@ fun BaseItemDto.displaySubtitle(): String? = when (type) {
 	BaseItemKind.SEASON -> name
 	BaseItemKind.SERIES -> listOfNotNull(
 		productionYear?.toString(),
-		childCount?.takeIf { it > 0 }?.let { if (it > 1) "$it saisons" else "1 saison" },
+		childCount?.takeIf { it > 0 }?.let { counted(it, R.string.one_season, R.string.seasons) },
 	).joinToString(" · ").ifEmpty { null }
 	else -> productionYear?.toString()
+}
+
+/** "1 film" or "3 films": the right sentence for [count], with the number in it. */
+fun counted(count: Int, one: Int, many: Int): String = str(if (count == 1) one else many, count)
+
+/** A text of the app in the language of the device, with its [args] filled in when it has any. */
+fun str(id: Int, vararg args: Any?): String {
+	val resources = Jelly.appContext.resources
+	return if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
 }

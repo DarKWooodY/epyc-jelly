@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material.icons.rounded.Info
@@ -373,7 +375,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				modifier = Modifier.align(Alignment.Center).glassPanel().padding(28.dp),
 			) {
 				T(controller.error.orEmpty(), style = Type.Section)
-				PillButton("Retour", onClick = { nav.pop() }, autoFocus = true)
+				PillButton(str(R.string.back), onClick = { nav.pop() }, autoFocus = true)
 			}
 		} else if (controller.loading || controller.buffering) {
 			app.epyc.jelly.ui.components.JellyLoader(88.dp, Modifier.align(Alignment.Center))
@@ -424,7 +426,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				) {
 					if (live) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 						Box(Modifier.size(9.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Abyss.Heart))
-						T("EN DIRECT", style = Type.Label)
+						T(str(R.string.live), style = Type.Label)
 					} else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
 						T(formatClock(position), style = Type.Label)
 						SeekBar(
@@ -445,7 +447,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(java.util.Date(System.currentTimeMillis() + left))
 						} else null
 						T(
-							if (duration > 0) "-" + formatClock(duration - position) + if (LocalLayout.current.compact) "" else "  ·  fin à $endsAt" else "--:--",
+							if (duration > 0) "-" + formatClock(duration - position) + if (LocalLayout.current.compact) "" else str(R.string.ends_at_inline, endsAt) else "--:--",
 							style = Type.Label,
 						)
 					}
@@ -466,19 +468,19 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						val compactBar = LocalLayout.current.compact || !LocalLayout.current.tv
 						fun label(text: String) = if (compactBar) "" else text
 						PillButton(
-							text = if (controller.transcoding) label("Transcodage") else "",
+							text = if (controller.transcoding) label(str(R.string.transcoding)) else "",
 							icon = Icons.Rounded.Info,
 							prominent = controller.transcoding,
 							onClick = { panel = Panel.Info },
 						)
 						if (controller.audioStreams.size > 1) {
-							PillButton(label("Audio"), icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
+							PillButton(label(str(R.string.audio)), icon = Icons.Rounded.Audiotrack, onClick = { panel = Panel.Audio })
 						}
 						if (controller.subtitleStreams.isNotEmpty() || !controller.offline) {
-							PillButton(label("Sous-titres"), icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
+							PillButton(label(str(R.string.subtitles)), icon = Icons.Rounded.Subtitles, prominent = controller.subtitleIndex != null, onClick = { panel = Panel.Subtitles })
 						}
 						if (!controller.offline) PillButton(
-							text = Settings.bitrateChoices.firstOrNull { it.value == controller.qualityKbps }?.label ?: "Qualité",
+							text = Settings.bitrateChoices.firstOrNull { it.value == controller.qualityKbps }?.label ?: str(R.string.quality),
 							icon = Icons.Rounded.HighQuality,
 							prominent = controller.qualityKbps < 200_000,
 							onClick = { panel = Panel.Quality },
@@ -497,7 +499,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							},
 						)
 						if (controller.versions.size > 1 && !controller.syncMode && !controller.offline) {
-							PillButton(label("Version"), icon = Icons.Rounded.VideoLibrary, onClick = { panel = Panel.Version })
+							PillButton(label(str(R.string.version)), icon = Icons.Rounded.VideoLibrary, onClick = { panel = Panel.Version })
 						}
 						// The group plays at one speed: no choice while watching together
 						if (!controller.syncMode && !live) {
@@ -512,7 +514,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							PillButton("", icon = Icons.Rounded.Bookmarks, onClick = { panel = Panel.Chapters })
 						}
 						if (next != null) {
-							PillButton(label("Suivant"), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
+							PillButton(label(str(R.string.next)), icon = Icons.Rounded.SkipNext, onClick = { playNext() })
 						}
 					}
 				}
@@ -538,7 +540,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			modifier = Modifier.align(Alignment.BottomEnd).padding(end = Edge, bottom = if (overlayVisible) 128.dp else 48.dp),
 		) {
 			PillButton(
-				text = if (skippable?.type == MediaSegmentType.RECAP) "Passer le résumé" else "Passer l'intro",
+				text = if (skippable?.type == MediaSegmentType.RECAP) str(R.string.skip_recap) else str(R.string.skip_intro),
 				icon = Icons.Rounded.SkipNext,
 				prominent = true,
 				onClick = { skippable?.let { controller.seekTo(it.endTicks.ticksToMs) } },
@@ -559,9 +561,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				) {
 					NetImage(Img.landscape(next, 320), Modifier.width(130.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp)))
 					Column(Modifier.padding(start = 14.dp)) {
-						T("ÉPISODE SUIVANT", style = Type.Caption, color = Abyss.TextFaint)
+						T(str(R.string.next_episode), style = Type.Caption, color = Abyss.TextFaint)
 						T(listOfNotNull(next.episodeCode(), next.name).joinToString(" — "), style = Type.BodyStrong, maxLines = 2)
-						if (duration > 0) T("dans ${((duration - position) / 1000).coerceAtLeast(0)} s", style = Type.Label, color = Abyss.TextDim)
+						if (duration > 0) T(str(R.string.in_seconds, ((duration - position) / 1000).coerceAtLeast(0)), style = Type.Label, color = Abyss.TextDim)
 					}
 				}
 			}
@@ -587,7 +589,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				overlayVisible = false
 			}
 			else if (panel == Panel.Version) ChoicePanel(
-				title = "Version",
+				title = str(R.string.version),
 				rows = controller.versions.mapIndexed { index, version ->
 					ChoiceRow(version.name?.takeIf { it.isNotBlank() } ?: "Version ${index + 1}", version.id == controller.media?.id) {
 						controller.selectVersion(version.id)
@@ -597,7 +599,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				},
 			)
 			else if (panel == Panel.Speed) ChoicePanel(
-				title = "Vitesse",
+				title = str(R.string.speed),
 				rows = speedChoices.map { value ->
 					ChoiceRow(speedLabel(value), value == controller.speed) {
 						controller.selectSpeed(value)
@@ -610,7 +612,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				val chapters = controller.chapters
 				val currentChapter = chapters.indexOfLast { it.second <= position + 500 }
 				ChoicePanel(
-					title = "Chapitres",
+					title = str(R.string.chapters),
 					rows = chapters.mapIndexed { index, (name, start) ->
 						ChoiceRow(formatClock(start) + "  ·  " + name, index == currentChapter) {
 							controller.seekTo(start)
@@ -628,7 +630,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				delayMs = controller.subtitleDelayMs,
 				onShift = controller::shiftSubtitles,
 				onSearch = if (controller.offline || controller.syncMode) null else ({ panel = Panel.SubtitleSearch }),
-				title = if (audio) "Audio" else "Sous-titres",
+				title = if (audio) str(R.string.audio) else str(R.string.subtitles),
 				streams = if (audio) controller.audioStreams else controller.subtitleStreams,
 				selected = if (audio) controller.audioIndex else controller.subtitleIndex,
 				allowNone = !audio,
@@ -749,33 +751,33 @@ private fun TrackPanel(
 				run {
 					val sizes = Settings.subtitleSizeChoices
 					val at = sizes.indexOfFirst { it.value == Settings.subtitleSize }.coerceAtLeast(0)
-					TrackRow("Taille · ${sizes[at].label}", selected = false, autoFocus = false) {
+					TrackRow(str(R.string.size_choice, sizes[at].label), selected = false, autoFocus = false) {
 						Settings.saveSubtitleSize(sizes[(at + 1) % sizes.size].value)
 					}
 				}
 				run {
 					val backgrounds = Settings.subtitleBackgroundChoices
 					val at = backgrounds.indexOfFirst { it.value == Settings.subtitleBackground }.coerceAtLeast(0)
-					TrackRow("Fond · ${backgrounds[at].label}", selected = false, autoFocus = false) {
+					TrackRow(str(R.string.background_choice, backgrounds[at].label), selected = false, autoFocus = false) {
 						Settings.saveSubtitleBackground(backgrounds[(at + 1) % backgrounds.size].value)
 					}
 				}
 				// Out of step with the voices: half a second at a time, for this title only
 				run {
 					val shown = when {
-						delayMs == 0L -> "aucun"
-						delayMs > 0 -> "+" + (delayMs / 1000f).toString().replace('.', ',') + " s (plus tard)"
-						else -> (delayMs / 1000f).toString().replace('.', ',').replace("-", "−") + " s (plus tôt)"
+						delayMs == 0L -> str(R.string.none_lower)
+						delayMs > 0 -> "+" + (delayMs / 1000f).toString().replace('.', ',') + str(R.string.s_later)
+						else -> (delayMs / 1000f).toString().replace('.', ',').replace("-", "−") + str(R.string.s_earlier)
 					}
-					T("DÉCALAGE · ${shown.uppercase()}", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp))
+					T(str(R.string.delay_value, shown.uppercase()), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp))
 				}
-				run { TrackRow("Afficher plus tôt  (−0,25 s)", selected = false, autoFocus = false) { onShift(-250) } }
-				run { TrackRow("Afficher plus tard  (+0,25 s)", selected = false, autoFocus = false) { onShift(250) } }
+				run { TrackRow(str(R.string.show_earlier_0_25_s), selected = false, autoFocus = false) { onShift(-250) } }
+				run { TrackRow(str(R.string.show_later_0_25_s), selected = false, autoFocus = false) { onShift(250) } }
 				run { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
-				if (onSearch != null) run { TrackRow("Chercher sur Internet…", selected = false, autoFocus = false, onClick = onSearch) }
+				if (onSearch != null) run { TrackRow(str(R.string.search_online), selected = false, autoFocus = false, onClick = onSearch) }
 			}
 			if (allowNone) run {
-				TrackRow("Désactivés", selected == null, autoFocus = selected == null) { onSelect(null) }
+				TrackRow(str(R.string.off), selected == null, autoFocus = selected == null) { onSelect(null) }
 			}
 			ordered.forEach { stream ->
 				TrackRow(
@@ -790,7 +792,7 @@ private fun TrackPanel(
 }
 
 private val searchLanguages = listOf(
-	"fre" to "Français", "eng" to "Anglais", "spa" to "Espagnol", "ger" to "Allemand", "ita" to "Italien", "por" to "Portugais",
+	"fre" to str(R.string.french), "eng" to str(R.string.english), "spa" to str(R.string.spanish), "ger" to str(R.string.german), "ita" to str(R.string.italian), "por" to str(R.string.portuguese),
 )
 
 /** Looks for subtitles on the Internet through the server, and adds the chosen ones to the title. */
@@ -819,14 +821,14 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
-		T("Sous-titres en ligne", style = Type.Title, modifier = Modifier.padding(start = 24.dp))
+		T(str(R.string.online_subtitles), style = Type.Title, modifier = Modifier.padding(start = 24.dp))
 		T(
 			when {
-				fetching -> "Téléchargement par le serveur…"
-				failed -> "Recherche impossible : le serveur n'a pas de fournisseur de sous-titres (extension OpenSubtitles), ou ce compte n'a pas le droit de gérer les sous-titres."
-				results == null -> "Recherche…"
-				results!!.isEmpty() -> "Aucun résultat dans cette langue."
-				else -> "Le serveur télécharge celui que tu choisis et l'ajoute au titre."
+				fetching -> str(R.string.the_server_is_downloading)
+				failed -> str(R.string.search_failed_the_server_has_no_subtitle_pro)
+				results == null -> str(R.string.searching)
+				results!!.isEmpty() -> str(R.string.no_result_in_this_language)
+				else -> str(R.string.the_server_downloads_the_one_you_choose_and)
 			},
 			style = Type.Label,
 			color = Abyss.TextDim,
@@ -838,7 +840,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 		) {
 			run {
 				val at = searchLanguages.indexOfFirst { it.first == language }.coerceAtLeast(0)
-				TrackRow("Langue · ${searchLanguages[at].second}", selected = false, autoFocus = true) {
+				TrackRow(str(R.string.language_choice, searchLanguages[at].second), selected = false, autoFocus = true) {
 					if (!fetching) language = searchLanguages[(at + 1) % searchLanguages.size].first
 				}
 			}
@@ -846,17 +848,17 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 				val details = listOfNotNull(
 					found.providerName,
 					found.format?.uppercase(),
-					found.downloadCount?.takeIf { it > 0 }?.let { "$it téléchargements" },
+					found.downloadCount?.takeIf { it > 0 }?.let { str(R.string.count_downloads, it) },
 					if (found.hearingImpaired == true) "malentendants" else null,
-					if (found.forced == true) "forcés" else null,
-					if (found.machineTranslated == true || found.aiTranslated == true) "traduction automatique" else null,
+					if (found.forced == true) str(R.string.forced_2) else null,
+					if (found.machineTranslated == true || found.aiTranslated == true) str(R.string.machine_translation) else null,
 				).joinToString(" · ")
-				TrackRow(found.name ?: "Sous-titres", selected = false, autoFocus = false, detail = details) {
+				TrackRow(found.name ?: str(R.string.subtitles), selected = false, autoFocus = false, detail = details) {
 					if (fetching) return@TrackRow
 					fetching = true
 					scope.launch {
 						val added = controller.fetchSubtitle(found)
-						app.epyc.jelly.data.SyncPlay.notice = if (added) "Sous-titres ajoutés" else "Ces sous-titres n'ont pas pu être ajoutés"
+						app.epyc.jelly.data.SyncPlay.notice = if (added) str(R.string.subtitles_added) else str(R.string.these_subtitles_could_not_be_added)
 						fetching = false
 						if (added) onDone()
 					}
@@ -868,7 +870,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 
 private val speedChoices = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
-private fun speedLabel(value: Float) = if (value == 1f) "Normale" else "× " + value.toString().removeSuffix(".0").replace('.', ',')
+private fun speedLabel(value: Float) = if (value == 1f) str(R.string.normal) else "× " + value.toString().removeSuffix(".0").replace('.', ',')
 
 private class ChoiceRow(val label: String, val selected: Boolean, val onClick: () -> Unit)
 
@@ -986,24 +988,24 @@ private fun PlaybackInfoPanel(controller: PlayerController) {
 		val downloaded = controller.downloadQuality
 		T(
 			when {
-				downloaded != null -> "Lu depuis l'appareil"
-				transcode == null -> "Lecture directe"
-				else -> "Conversion par le serveur"
+				downloaded != null -> str(R.string.played_from_the_device)
+				transcode == null -> str(R.string.direct_play)
+				else -> str(R.string.converted_by_the_server_2)
 			},
 			style = Type.Title,
 		)
 		if (downloaded != null) {
 			T(
-				if (controller.downloadConverted) "Téléchargé en $downloaded : le serveur l'a converti à cette qualité. Les détails ci-dessous décrivent le fichier d'origine."
-				else "Téléchargé en qualité originale : le fichier est lu tel quel, sans connexion.",
+				if (controller.downloadConverted) str(R.string.downloaded_converted, downloaded)
+				else str(R.string.downloaded_in_original_quality_the_file_play),
 				color = Abyss.TextDim,
 			)
 		} else if (transcode == null) {
-			T("Le fichier est lu tel quel, sans perte de qualité.", color = Abyss.TextDim)
+			T(str(R.string.the_file_plays_as_it_is_with_no_loss_of_qual), color = Abyss.TextDim)
 		} else {
 			T(
-				if (transcode.videoConverted) "L'image est réencodée : la qualité dépend du serveur."
-				else "L'image d'origine est conservée ; seuls le son ou le format du fichier sont convertis.",
+				if (transcode.videoConverted) str(R.string.the_picture_is_re_encoded_quality_depends_on)
+				else str(R.string.the_original_picture_is_kept_only_the_sound),
 				color = Abyss.TextDim,
 			)
 			if (transcode.reasons.isNotEmpty()) {
@@ -1013,16 +1015,16 @@ private fun PlaybackInfoPanel(controller: PlayerController) {
 		}
 
 		T("FICHIER", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 4.dp))
-		InfoLine("Format", listOfNotNull(media?.container?.uppercase(), media?.bitrate?.let { "%.1f Mb/s".format(it / 1_000_000f) }).joinToString(" · "))
+		InfoLine(str(R.string.format), listOfNotNull(media?.container?.uppercase(), media?.bitrate?.let { "%.1f Mb/s".format(it / 1_000_000f) }).joinToString(" · "))
 		if (video != null) InfoLine(
-			"Image",
+			str(R.string.picture),
 			listOfNotNull(
 				video.codecLabel(), video.resolutionLabel(), video.dynamicRangeLabel() ?: "SDR",
 				controller.frameRate?.let { "%.3f i/s".format(it).replace(",000", "").replace(".000", "") },
 			).joinToString(" · "),
 		)
-		if (audio != null) InfoLine("Son", listOfNotNull(languageFlag(audio.language), audio.codecLabel(), audio.soundLabel()).joinToString(" · "))
-		InfoLine("Sous-titres", subtitle?.let { listOfNotNull(languageFlag(it.language), it.codec?.uppercase()).joinToString(" · ") } ?: "Désactivés")
+		if (audio != null) InfoLine(str(R.string.sound), listOfNotNull(languageFlag(audio.language), audio.codecLabel(), audio.soundLabel()).joinToString(" · "))
+		InfoLine(str(R.string.subtitles), subtitle?.let { listOfNotNull(languageFlag(it.language), it.codec?.uppercase()).joinToString(" · ") } ?: str(R.string.off))
 	}
 }
 
@@ -1045,9 +1047,9 @@ private fun QualityPanel(currentKbps: Int, onSelect: (Int) -> Unit) {
 			.background(PanelFill)
 			.padding(vertical = 18.dp),
 	) {
-		T("Qualité", style = Type.Title, modifier = Modifier.padding(start = 24.dp))
+		T(str(R.string.quality), style = Type.Title, modifier = Modifier.padding(start = 24.dp))
 		T(
-			"« Maximale » lit le fichier d'origine. Les autres font convertir la vidéo par le serveur.",
+			str(R.string.maximum_plays_the_original_file_the_others_m),
 			style = Type.Label,
 			color = Abyss.TextDim,
 			modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 8.dp),

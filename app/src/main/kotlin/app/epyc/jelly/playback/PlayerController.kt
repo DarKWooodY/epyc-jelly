@@ -1,5 +1,7 @@
 package app.epyc.jelly.playback
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -220,7 +222,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 
 			override fun onPlayerError(playbackError: PlaybackException) {
 				loading = false
-				error = if (live) "Cette chaîne ne répond pas pour le moment." else "Lecture impossible (${playbackError.errorCodeName})."
+				error = if (live) str(R.string.this_channel_is_not_answering_right_now) else str(R.string.playback_failed_code, playbackError.errorCodeName)
 			}
 		})
 	}
@@ -233,7 +235,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		if (live && error == null && (loading || exo.playbackState == Player.STATE_BUFFERING) && exo.currentPosition <= 0) {
 			loading = false
 			exo.stop()
-			error = "Cette chaîne ne répond pas pour le moment."
+			error = str(R.string.this_channel_is_not_answering_right_now)
 		}
 	}
 
@@ -263,7 +265,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				launch { nextEpisode = findNextEpisode(loaded) }
 			} catch (err: Exception) {
 				loading = false
-				error = if (live) "Cette chaîne ne répond pas pour le moment." else err.message ?: "Lecture impossible."
+				error = if (live) str(R.string.this_channel_is_not_answering_right_now) else err.message ?: str(R.string.playback_failed)
 			}
 		}
 	}
@@ -368,7 +370,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				autoOpenLiveStream = true,
 			),
 		).content
-		val media = info.mediaSources.firstOrNull() ?: throw IllegalStateException("Aucune source lisible pour ce titre.")
+		val media = info.mediaSources.firstOrNull() ?: throw IllegalStateException(str(R.string.no_playable_source_for_this_title))
 
 		val transcodingUrl = media.transcodingUrl
 		val url = when {
@@ -381,7 +383,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				liveStreamId = media.liveStreamId,
 			)
 			transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
-			else -> throw IllegalStateException("Le serveur ne propose aucun flux compatible.")
+			else -> throw IllegalStateException(str(R.string.the_server_offers_no_compatible_stream))
 		}
 
 		source = media
@@ -590,7 +592,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		scope.launch {
 			// Tracks differ from one file to the other: the usual language preferences pick them again
 			runCatching { prepare(target, position, audio = null, subtitle = null, keepDefaults = true) }
-				.onFailure { error = it.message ?: "Changement de version impossible." }
+				.onFailure { error = it.message ?: str(R.string.could_not_switch_version) }
 		}
 	}
 
@@ -605,7 +607,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		val position = exo.currentPosition
 		scope.launch {
 			runCatching { prepare(target, position, audio, subtitle, keepDefaults = false) }
-				.onFailure { error = it.message ?: "Changement de piste impossible." }
+				.onFailure { error = it.message ?: str(R.string.could_not_switch_track) }
 		}
 	}
 

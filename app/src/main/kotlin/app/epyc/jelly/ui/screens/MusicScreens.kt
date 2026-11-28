@@ -1,5 +1,8 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.data.counted
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -118,20 +121,20 @@ fun AlbumScreen(id: UUID) {
 				Modifier.widthIn(max = if (compact) 200.dp else 300.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Abyss.BackgroundRaised),
 			)
 			T(current?.name.orEmpty(), style = Type.Title, maxLines = 2)
-			(if (playlist) "Playlist" else current?.artistLine())?.let { T(it, style = Type.BodyStrong, color = Abyss.TextDim, maxLines = 1) }
+			(if (playlist) str(R.string.playlist) else current?.artistLine())?.let { T(it, style = Type.BodyStrong, color = Abyss.TextDim, maxLines = 1) }
 			val list = tracks.orEmpty()
 			val total = list.sumOf { (it.runTimeTicks ?: 0L).ticksToMs }
 			T(
 				listOfNotNull(
 					current?.productionYear?.toString()?.takeIf { !playlist },
-					if (list.isNotEmpty()) "${list.size} titre${if (list.size > 1) "s" else ""}" else null,
+					if (list.isNotEmpty()) counted(list.size, R.string.one_track, R.string.count_tracks) else null,
 					if (total > 0) "${total / 60_000} min" else null,
 				).joinToString(" · "),
 				style = Type.Label,
 				color = Abyss.TextFaint,
 			)
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-				PillButton("Lire", icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "album-play", autoFocus = true, onClick = { play(0) })
+				PillButton(str(R.string.play), icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "album-play", autoFocus = true, onClick = { play(0) })
 				PillButton("", icon = Icons.Rounded.Shuffle, focusKey = "album-shuffle", onClick = {
 					val size = tracks.orEmpty().size
 					if (size > 0) play((0 until size).random(), shuffled = true)
@@ -146,7 +149,7 @@ fun AlbumScreen(id: UUID) {
 	Box(Modifier.fillMaxSize()) {
 		AuroraBackground()
 		when {
-			failed -> T("Impossible de charger cette page.", color = Abyss.TextDim, modifier = Modifier.align(Alignment.Center))
+			failed -> T(str(R.string.could_not_load_this_page), color = Abyss.TextDim, modifier = Modifier.align(Alignment.Center))
 			tracks == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
 			else -> Row(
 				horizontalArrangement = Arrangement.spacedBy(36.dp),
@@ -162,7 +165,7 @@ fun AlbumScreen(id: UUID) {
 					modifier = Modifier.weight(1f).fillMaxHeight(),
 				) {
 					if (compact) item { header(Modifier.fillMaxWidth().padding(bottom = 12.dp)) }
-					if (tracks.orEmpty().isEmpty()) item { T("Aucun titre ici.", color = Abyss.TextDim) }
+					if (tracks.orEmpty().isEmpty()) item { T(str(R.string.no_track_here), color = Abyss.TextDim) }
 					itemsIndexed(tracks.orEmpty(), key = { position, track -> "$position-${track.id}" }) { index, track ->
 						TrackLine(
 							number = if (playlist) (index + 1).toString() else (track.indexNumber ?: (index + 1)).toString(),
@@ -255,10 +258,10 @@ fun ArtistScreen(id: UUID) {
 					)
 					Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 						T(artist?.name.orEmpty(), style = if (compact) Type.Title else Type.Display, maxLines = 2)
-						albums?.let { T("${it.size} album${if (it.size > 1) "s" else ""}", color = Abyss.TextDim) }
+						albums?.let { T(counted(it.size, R.string.one_album, R.string.count_albums), color = Abyss.TextDim) }
 						Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-							PillButton("Tout lire", icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "artist-play", autoFocus = true, onClick = { playAll(false) })
-							PillButton("Aléatoire", icon = Icons.Rounded.Shuffle, focusKey = "artist-shuffle", onClick = { playAll(true) })
+							PillButton(str(R.string.play_all), icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "artist-play", autoFocus = true, onClick = { playAll(false) })
+							PillButton(str(R.string.shuffle), icon = Icons.Rounded.Shuffle, focusKey = "artist-shuffle", onClick = { playAll(true) })
 						}
 					}
 				}
@@ -304,15 +307,15 @@ fun MusicBrowseScreen(viewId: UUID, title: String, kind: String) {
 		}
 	}
 	val word = when (kind) {
-		"artists" -> "artiste"
-		"songs" -> "titre"
-		else -> "playlist"
+		"artists" -> R.string.one_artist to R.string.count_artists
+		"songs" -> R.string.one_track to R.string.count_tracks
+		else -> R.string.one_playlist to R.string.count_playlists
 	}
 	val count = when {
-		failed -> "Impossible de joindre le serveur"
-		total < 0 -> "Chargement…"
-		total == 0 -> "Rien à afficher"
-		else -> "$total $word${if (total > 1) "s" else ""}"
+		failed -> str(R.string.could_not_reach_the_server)
+		total < 0 -> str(R.string.loading)
+		total == 0 -> str(R.string.nothing_to_show)
+		else -> counted(total, word.first, word.second)
 	}
 
 	Box(Modifier.fillMaxSize()) {
@@ -324,13 +327,13 @@ fun MusicBrowseScreen(viewId: UUID, title: String, kind: String) {
 			}
 			if (kind == "songs") {
 				Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(start = Edge, top = 10.dp)) {
-					PillButton("Tout lire", icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "songs-play", autoFocus = true, onClick = {
+					PillButton(str(R.string.play_all), icon = Icons.Rounded.PlayArrow, prominent = true, focusKey = "songs-play", autoFocus = true, onClick = {
 						if (items.isNotEmpty()) {
 							Music.play(context, items)
 							nav.push(Screen.Music)
 						}
 					})
-					PillButton("Aléatoire", icon = Icons.Rounded.Shuffle, focusKey = "songs-shuffle", onClick = {
+					PillButton(str(R.string.shuffle), icon = Icons.Rounded.Shuffle, focusKey = "songs-shuffle", onClick = {
 						if (items.isNotEmpty()) {
 							Music.play(context, items, items.indices.random(), shuffled = true)
 							nav.push(Screen.Music)
@@ -457,9 +460,9 @@ fun NowPlayingScreen() {
 				)
 				// Offered only when the server has lyrics for this track
 				// Ends the music for good: the queue is emptied and the shortcut leaves the home screen
-				PillButton("Arrêter", icon = Icons.Rounded.Stop, focusKey = "np-stop", onClick = { Music.stop() })
+				PillButton(str(R.string.stop), icon = Icons.Rounded.Stop, focusKey = "np-stop", onClick = { Music.stop() })
 				if (!lyrics.isNullOrEmpty()) PillButton(
-					if (showLyrics) "File" else "Paroles",
+					if (showLyrics) str(R.string.queue) else str(R.string.lyrics),
 					icon = if (showLyrics) Icons.Rounded.QueueMusic else Icons.Rounded.Lyrics,
 					focusKey = "np-lyrics",
 					onClick = { showLyrics = !showLyrics },

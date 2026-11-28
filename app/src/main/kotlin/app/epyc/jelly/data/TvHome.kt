@@ -138,8 +138,8 @@ object TvHome {
 				updateWatchNext(context, resume, nextUp)
 
 				context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)
-				val upNext = channel(context, "up_next", "À suivre", default = true)
-				val recent = channel(context, "recent", "Ajouts récents", default = false)
+				val upNext = channel(context, "up_next", str(R.string.next_up), default = true)
+				val recent = channel(context, "recent", str(R.string.recently_added_2), default = false)
 				if (upNext != null) insertPreview(context, upNext, (resume + nextUp).take(20), play = true)
 				if (recent != null) insertPreview(context, recent, latest.distinctBy { it.id }.take(30), play = false)
 			}.onFailure { android.util.Log.w("EpycJelly", "TV home sync failed", it) }

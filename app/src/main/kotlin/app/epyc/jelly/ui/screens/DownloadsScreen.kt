@@ -1,5 +1,8 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.data.counted
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,7 +70,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 /** What "download" means for an item: itself, or every episode of the show. Null when it cannot be downloaded. */
 fun downloadTargetFor(item: BaseItemDto): DownloadTarget? = when (item.type) {
 	BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO -> DownloadTarget(item.displayTitle()) { listOf(Repo.item(item.id)) }
-	BaseItemKind.SERIES -> DownloadTarget("${item.name.orEmpty()} · série complète") {
+	BaseItemKind.SERIES -> DownloadTarget(str(R.string.whole_show, item.name.orEmpty())) {
 		Repo.seasons(item.id).flatMap { season -> Repo.episodes(item.id, season.id) }
 	}
 	BaseItemKind.AUDIO, BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST ->
@@ -79,7 +82,7 @@ fun downloadTargetFor(item: BaseItemDto): DownloadTarget? = when (item.type) {
 fun seasonDownloadTarget(episode: BaseItemDto): DownloadTarget? {
 	val series = episode.seriesId ?: return null
 	val season = episode.seasonId ?: return null
-	return DownloadTarget("${episode.seriesName.orEmpty()} · ${episode.seasonName ?: "saison"}") { Repo.episodes(series, season) }
+	return DownloadTarget("${episode.seriesName.orEmpty()} · ${episode.seasonName ?: str(R.string.season_word)}") { Repo.episodes(series, season) }
 }
 
 /** Asks for the quality, with the room each choice takes, then queues the download. */
@@ -99,22 +102,22 @@ fun DownloadDialog(target: DownloadTarget) {
 	val list = items
 	val count = list?.size ?: 0
 	val subtitle = when {
-		failed -> "Impossible de joindre le serveur"
-		list == null -> "Préparation…"
-		count == 0 -> "Déjà téléchargé"
-		count == 1 -> if (Settings.downloadWifiOnly) "En Wi-Fi uniquement (réglable)" else "Sur n'importe quel réseau"
-		else -> if (list.all { it.type == BaseItemKind.AUDIO }) "$count titres" else "$count épisodes"
+		failed -> str(R.string.could_not_reach_the_server)
+		list == null -> str(R.string.preparing)
+		count == 0 -> str(R.string.already_downloaded)
+		count == 1 -> if (Settings.downloadWifiOnly) str(R.string.on_wi_fi_only_can_be_changed) else str(R.string.on_any_network)
+		else -> if (list.all { it.type == BaseItemKind.AUDIO }) str(R.string.count_tracks, count) else str(R.string.count_episodes, count)
 	}
 	val music = !list.isNullOrEmpty() && list.all { it.type == BaseItemKind.AUDIO }
-	val options = if (list.isNullOrEmpty()) listOf(Option("Fermer") { nav.downloadTarget = null }) else if (music) listOf(
+	val options = if (list.isNullOrEmpty()) listOf(Option(str(R.string.close)) { nav.downloadTarget = null }) else if (music) listOf(
 		// Music is kept as it is: nothing to choose
-		Option(if (count == 1) "Télécharger ce titre" else "Télécharger les $count titres", Icons.Rounded.Download, detail = "Fichiers d'origine, sans perte de qualité") {
+		Option(if (count == 1) str(R.string.download_this_title) else str(R.string.download_the_titles, count), Icons.Rounded.Download, detail = str(R.string.original_files_no_loss_of_quality)) {
 			Downloads.enqueue(list, Downloads.qualities.first())
 			if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-			app.epyc.jelly.data.SyncPlay.notice = if (count == 1) "Téléchargement ajouté" else "$count téléchargements ajoutés"
+			app.epyc.jelly.data.SyncPlay.notice = if (count == 1) str(R.string.download_added) else str(R.string.downloads_added, count)
 			nav.downloadTarget = null
 		},
-		Option("Annuler") { nav.downloadTarget = null },
+		Option(str(R.string.cancel)) { nav.downloadTarget = null },
 	) else Downloads.qualities.map { quality ->
 		val size = list.sumOf { Downloads.estimate(it, quality) }
 		Option(
@@ -122,19 +125,19 @@ fun DownloadDialog(target: DownloadTarget) {
 			icon = Icons.Rounded.Download,
 			selected = quality.label == Settings.downloadQuality,
 			detail = when {
-				size > 0 -> "Environ ${formatBytes(size)}" + if (quality.kbps == null) " · fichier tel quel" else " · converti par le serveur"
-				quality.kbps == null -> "Fichier tel quel, la meilleure qualité"
-				else -> "Converti par le serveur, plus léger"
+				size > 0 -> str(R.string.about_size, formatBytes(size)) + if (quality.kbps == null) str(R.string.file_as_it_is) else str(R.string.converted_by_the_server_2)
+				quality.kbps == null -> str(R.string.file_as_it_is_the_best_quality)
+				else -> str(R.string.converted_by_the_server_smaller)
 			},
 		) {
 			Settings.saveDownloadQuality(quality.label)
 			Downloads.enqueue(list, quality)
 			if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-			app.epyc.jelly.data.SyncPlay.notice = if (count == 1) "Téléchargement ajouté" else "$count téléchargements ajoutés"
+			app.epyc.jelly.data.SyncPlay.notice = if (count == 1) str(R.string.download_added) else str(R.string.downloads_added, count)
 			nav.downloadTarget = null
 		}
 	}
-	OptionsDialog(title = "Télécharger", subtitle = "${target.title} — $subtitle", options = options, onDismiss = { nav.downloadTarget = null })
+	OptionsDialog(title = str(R.string.download), subtitle = "${target.title} — $subtitle", options = options, onDismiss = { nav.downloadTarget = null })
 }
 
 /** Everything kept on the device: what is ready, what is coming, and the room it takes. */
@@ -176,14 +179,14 @@ fun DownloadsScreen() {
 		) {
 			item {
 				Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-					T("Téléchargements", style = if (compact) Type.Title else Type.Display)
+					T(str(R.string.downloads), style = if (compact) Type.Title else Type.Display)
 					T(
-						"${formatBytes(Downloads.usedBytes).replace("—", "0 Mo")} utilisés · ${formatBytes(Downloads.freeBytes())} libres sur l'appareil",
+						str(R.string.storage_used_free, formatBytes(Downloads.usedBytes).replace("—", formatBytes(1_000_000L).replace("1", "0")), formatBytes(Downloads.freeBytes())),
 						color = Abyss.TextDim,
 					)
 					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 						PillButton(
-							text = if (Settings.downloadWifiOnly) "Wi-Fi uniquement" else "Tous les réseaux",
+							text = if (Settings.downloadWifiOnly) str(R.string.wi_fi_only) else str(R.string.any_network),
 							icon = Icons.Rounded.Wifi,
 							focusKey = "dl-wifi",
 							autoFocus = entries.isEmpty(),
@@ -192,16 +195,16 @@ fun DownloadsScreen() {
 								Downloads.applyNetworkSetting()
 							},
 						)
-						if (entries.isNotEmpty()) PillButton("Tout supprimer", icon = Icons.Rounded.Delete, focusKey = "dl-clear", onClick = { confirmClear = true })
+						if (entries.isNotEmpty()) PillButton(str(R.string.delete_everything_2), icon = Icons.Rounded.Delete, focusKey = "dl-clear", onClick = { confirmClear = true })
 					}
 				}
 			}
 			if (Downloads.preparing > 0) item {
-				T("Préparation de ${Downloads.preparing} téléchargement${if (Downloads.preparing > 1) "s" else ""}…", color = Abyss.TextDim)
+				T(counted(Downloads.preparing, R.string.preparing_one_download, R.string.preparing_downloads), color = Abyss.TextDim)
 			}
 			if (entries.isEmpty() && Downloads.preparing == 0) item {
 				T(
-					"Rien pour l'instant. Depuis la fiche d'un film ou d'un épisode, ou par un appui long sur une affiche, choisis « Télécharger » pour le regarder sans connexion.",
+					str(R.string.nothing_here_yet_from_the_page_of_a_film_or),
 					color = Abyss.TextDim,
 					modifier = Modifier.padding(top = 24.dp),
 				)
@@ -221,23 +224,23 @@ fun DownloadsScreen() {
 			title = entry.meta.item.displayTitle(),
 			subtitle = entry.meta.item.displaySubtitle(),
 			options = buildList {
-				if (entry.complete) add(Option("Lire", Icons.Rounded.PlayArrow) {
+				if (entry.complete) add(Option(str(R.string.play), Icons.Rounded.PlayArrow) {
 					selected = null
 					playDownload(entry)
 				})
-				if (entry.failed) add(Option("Réessayer", Icons.Rounded.Refresh) {
+				if (entry.failed) add(Option(str(R.string.try_again), Icons.Rounded.Refresh) {
 					Downloads.retry(entry)
 					selected = null
 				})
-				if (entry.paused) add(Option("Reprendre", Icons.Rounded.Download) {
+				if (entry.paused) add(Option(str(R.string.resume), Icons.Rounded.Download) {
 					Downloads.resume(entry)
 					selected = null
 				})
-				if (!entry.complete && !entry.paused && !entry.failed) add(Option("Mettre en pause", Icons.Rounded.Pause) {
+				if (!entry.complete && !entry.paused && !entry.failed) add(Option(str(R.string.pause), Icons.Rounded.Pause) {
 					Downloads.pause(entry)
 					selected = null
 				})
-				add(Option("Supprimer", Icons.Rounded.Delete) {
+				add(Option(str(R.string.delete), Icons.Rounded.Delete) {
 					Downloads.remove(entry)
 					selected = null
 				})
@@ -247,11 +250,11 @@ fun DownloadsScreen() {
 	}
 
 	if (confirmClear) OptionsDialog(
-		title = "Tout supprimer ?",
-		subtitle = "Les ${entries.size} téléchargements seront retirés de l'appareil",
+		title = str(R.string.delete_everything),
+		subtitle = str(R.string.downloads_will_be_removed, entries.size),
 		options = listOf(
-			Option("Annuler") { confirmClear = false },
-			Option("Tout supprimer", Icons.Rounded.Delete) {
+			Option(str(R.string.cancel)) { confirmClear = false },
+			Option(str(R.string.delete_everything_2), Icons.Rounded.Delete) {
 				Downloads.removeAll()
 				confirmClear = false
 			},
@@ -264,11 +267,11 @@ fun DownloadsScreen() {
 private fun DownloadRow(entry: Downloads.Entry, compact: Boolean, autoFocus: Boolean, onMenu: () -> Unit, onClick: () -> Unit) {
 	val item = entry.meta.item
 	val state = when (entry.download.state) {
-		Download.STATE_COMPLETED -> "Prêt · ${formatBytes(entry.bytes)}"
-		Download.STATE_DOWNLOADING -> "Téléchargement ${entry.percent.toInt()} % · ${formatBytes(entry.bytes)} sur ${formatBytes(entry.expectedBytes)}"
-		Download.STATE_STOPPED -> "En pause · ${entry.percent.toInt()} %"
-		Download.STATE_FAILED -> "Échec : appuie pour réessayer"
-		else -> if (Settings.downloadWifiOnly) "En attente (Wi-Fi uniquement)" else "En attente"
+		Download.STATE_COMPLETED -> str(R.string.ready_size, formatBytes(entry.bytes))
+		Download.STATE_DOWNLOADING -> str(R.string.downloading_progress, entry.percent.toInt(), formatBytes(entry.bytes), formatBytes(entry.expectedBytes))
+		Download.STATE_STOPPED -> str(R.string.paused_progress, entry.percent.toInt())
+		Download.STATE_FAILED -> str(R.string.failed_press_to_try_again)
+		else -> if (Settings.downloadWifiOnly) str(R.string.waiting_wi_fi_only) else str(R.string.waiting)
 	}
 	Focusable(
 		onClick = onClick,

@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -125,7 +126,7 @@ object Cast {
 		override fun onSessionSuspended(suspended: CastSession, reason: Int) = Unit
 		override fun onSessionStarting(starting: CastSession) = Unit
 		override fun onSessionStartFailed(failed: CastSession, error: Int) {
-			this@Cast.error = "Connexion à l'appareil impossible"
+			this@Cast.error = str(R.string.could_not_connect_to_the_device)
 			detach()
 		}
 		override fun onSessionEnding(ending: CastSession) = Unit
@@ -223,7 +224,7 @@ object Cast {
 					),
 				).content
 				var info = ask(null, null)
-				var media = info.mediaSources.firstOrNull() ?: error("Aucune source pour ce titre")
+				var media = info.mediaSources.firstOrNull() ?: error(str(R.string.no_source_for_this_title))
 				val streams = media.mediaStreams.orEmpty()
 				val audio = Settings.preferredAudio(streams.filter { it.type == MediaStreamType.AUDIO })
 				val subtitle = Settings.preferredSubtitle(streams.filter { it.type == MediaStreamType.SUBTITLE })?.takeIf { it >= 0 }
@@ -231,7 +232,7 @@ object Cast {
 					info = ask(audio, subtitle)
 					media = info.mediaSources.firstOrNull() ?: media
 				}
-				var path = media.transcodingUrl ?: error("Le serveur ne propose aucun flux à diffuser")
+				var path = media.transcodingUrl ?: error(str(R.string.the_server_offers_no_stream_to_cast))
 				// What every Cast device plays; subtitles are drawn into the picture by the server
 				val target = session?.castDevice
 				val model = target?.modelName.orEmpty()
@@ -267,7 +268,7 @@ object Cast {
 					.setMetadata(metadata)
 					.setStreamDuration(duration)
 					.build()
-				val remote = client ?: error("L'appareil n'est plus connecté")
+				val remote = client ?: error(str(R.string.the_device_is_no_longer_connected))
 				remote.load(MediaLoadRequestData.Builder().setMediaInfo(mediaInfo).setAutoplay(true).setCurrentTime(startMs).build()).setResultCallback { result ->
 					val failure = result.mediaError
 					android.util.Log.i("EpycJelly", "cast load result: status=${result.status.statusCode} ${result.status.statusMessage} type=${failure?.type} detail=${failure?.detailedErrorCode} reason=${failure?.reason}")
@@ -296,7 +297,7 @@ object Cast {
 				watch()
 			}.onFailure {
 				android.util.Log.w("EpycJelly", "cast failed", it)
-				error = it.message ?: "Diffusion impossible"
+				error = it.message ?: str(R.string.casting_failed)
 				nowPlaying = null
 			}
 			loading = false
@@ -371,7 +372,7 @@ object Cast {
 					positionMs = remote.approximateStreamPosition
 					remote.streamDuration.takeIf { it > 0 }?.let { durationMs = it }
 				} else if (remote.idleReason == MediaStatus.IDLE_REASON_ERROR) {
-					error = "La TV n'a pas pu lire ce flux"
+					error = str(R.string.the_tv_could_not_play_this_stream)
 					android.util.Log.w("EpycJelly", "the Cast device reported a playback error")
 					break
 				} else if (started) {
@@ -379,7 +380,7 @@ object Cast {
 					if (remote.idleReason == MediaStatus.IDLE_REASON_FINISHED) positionMs = durationMs
 					break
 				} else if (ticks > 45) {
-					error = "La TV n'a jamais démarré la lecture"
+					error = str(R.string.the_tv_never_started_playing)
 					break
 				}
 				if (++ticks % 10 == 0) reportProgress()

@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.material.icons.Icons
@@ -106,11 +108,11 @@ private fun SignedIn() {
 	BackHandler(enabled = LocalLayout.current.tv && nav.stack.size <= 1 && !confirmExit) { confirmExit = true }
 	if (confirmExit) {
 		OptionsDialog(
-			title = "Quitter EPYC Jelly ?",
-			subtitle = "Tu reviendras à l'accueil de la TV",
+			title = str(R.string.leave_epyc_jelly),
+			subtitle = str(R.string.you_will_go_back_to_the_tv_s_home_screen),
 			options = listOf(
-				Option("Rester", Icons.Rounded.Home) { confirmExit = false },
-				Option("Quitter", Icons.AutoMirrored.Rounded.ExitToApp) {
+				Option(str(R.string.stay), Icons.Rounded.Home) { confirmExit = false },
+				Option(str(R.string.leave), Icons.AutoMirrored.Rounded.ExitToApp) {
 					confirmExit = false
 					activity?.finish()
 				},

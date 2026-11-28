@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,7 +105,7 @@ fun GridScreen(source: GridSource) {
 					total = items.size
 				}
 			}
-		}.onFailure { error = it.message ?: "Chargement impossible" }
+		}.onFailure { error = it.message ?: str(R.string.could_not_load) }
 	}
 
 	val musicLibrary = (source as? GridSource.Library)?.view?.collectionType == org.jellyfin.sdk.model.api.CollectionType.MUSIC
@@ -121,10 +123,10 @@ fun GridScreen(source: GridSource) {
 				T(
 					text = when {
 						error != null -> error.orEmpty()
-						total > 1 -> "$total ${if (musicLibrary) "albums" else "titres"}"
-						total == 1 -> if (musicLibrary) "1 album" else "1 titre"
-						total == 0 -> "Rien à afficher"
-						else -> "Chargement…"
+						total > 1 -> str(if (musicLibrary) R.string.count_albums else R.string.count_titles, total)
+						total == 1 -> str(if (musicLibrary) R.string.one_album else R.string.one_title, total)
+						total == 0 -> str(R.string.nothing_to_show)
+						else -> str(R.string.loading)
 					},
 					color = if (error != null) Abyss.Heart else Abyss.TextDim,
 					maxLines = 1,
@@ -137,7 +139,7 @@ fun GridScreen(source: GridSource) {
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				modifier = Modifier.padding(start = Edge - 4.dp, end = Edge, top = 6.dp).horizontalScroll(rememberScrollState()),
 			) {
-				listOf("Artistes" to "artists", "Titres" to "songs", "Playlists" to "playlists").forEach { (label, kind) ->
+				listOf(str(R.string.artists) to "artists", str(R.string.tracks) to "songs", str(R.string.playlists) to "playlists").forEach { (label, kind) ->
 					PillButton(label, focusKey = "music-$kind", onClick = {
 						nav.push(Screen.MusicBrowse(library.id, "$label · ${library.name.orEmpty()}", kind))
 					})
@@ -189,7 +191,7 @@ fun GridScreen(source: GridSource) {
 
 	when (picker) {
 		"sort" -> OptionsDialog(
-			title = "Trier par",
+			title = str(R.string.sort_by),
 			options = Repo.LibrarySort.entries.map { choice ->
 				Option(choice.label, selected = choice == sort) {
 					sort = choice
@@ -199,7 +201,7 @@ fun GridScreen(source: GridSource) {
 			onDismiss = { picker = null },
 		)
 		"filter" -> OptionsDialog(
-			title = "Afficher",
+			title = str(R.string.show),
 			options = Repo.LibraryFilter.entries.map { choice ->
 				Option(choice.label, selected = choice == filter) {
 					filter = choice
@@ -209,9 +211,9 @@ fun GridScreen(source: GridSource) {
 			onDismiss = { picker = null },
 		)
 		"genre" -> OptionsDialog(
-			title = "Genre",
+			title = str(R.string.genre),
 			options = (listOf<String?>(null) + genres).map { choice ->
-				Option(choice ?: "Tous", selected = choice == genre) {
+				Option(choice ?: str(R.string.all_2), selected = choice == genre) {
 					genre = choice
 					picker = null
 				}
@@ -249,19 +251,19 @@ fun SearchScreen() {
 			) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
 					Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
-						T("Recherche", style = Type.Display)
+						T(str(R.string.search), style = Type.Display)
 						GlassTextField(
 							value = query,
 							onValueChange = { query = it },
-							placeholder = "Film, série, épisode…",
+							placeholder = str(R.string.film_show_episode),
 							imeAction = androidx.compose.ui.text.input.ImeAction.Search,
 							modifier = Modifier.fillMaxWidth(0.6f),
 						)
 						when {
-							results == null -> T("Tape au moins deux lettres.", color = Abyss.TextDim)
-							results.orEmpty().isEmpty() -> T("Aucun résultat pour « ${query.trim()} ».", color = Abyss.TextDim)
+							results == null -> T(str(R.string.type_at_least_two_letters), color = Abyss.TextDim)
+							results.orEmpty().isEmpty() -> T(str(R.string.no_result_for, query.trim()), color = Abyss.TextDim)
 						}
-						if (results == null) PillButton("Retour", onClick = { nav.pop() })
+						if (results == null) PillButton(str(R.string.back), onClick = { nav.pop() })
 					}
 				}
 				itemsIndexed(results.orEmpty(), key = { _, item -> item.id }) { _, item ->
@@ -331,6 +333,6 @@ private fun LibraryFilters(
 	Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
 		PillButton("Tri · ${sort.label}", focusKey = "sort", prominent = sort != Repo.LibrarySort.NAME, onClick = { onPick("sort") })
 		PillButton("Filtre · ${filter.label}", focusKey = "filter", prominent = filter != Repo.LibraryFilter.ALL, onClick = { onPick("filter") })
-		if (hasGenres) PillButton("Genre · ${genre ?: "Tous"}", focusKey = "genre", prominent = genre != null, onClick = { onPick("genre") })
+		if (hasGenres) PillButton("Genre · ${genre ?: str(R.string.all_2)}", focusKey = "genre", prominent = genre != null, onClick = { onPick("genre") })
 	}
 }

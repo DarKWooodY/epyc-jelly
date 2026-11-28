@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -161,7 +163,7 @@ fun LoginScreen() {
 				}
 				.onFailure {
 					android.util.Log.w("EpycJelly", "Server probe failed", it)
-					error = "Aucun serveur Jellyfin trouvé à cette adresse."
+					error = str(R.string.no_jellyfin_server_found_at_this_address)
 				}
 			busy = false
 		}
@@ -175,7 +177,7 @@ fun LoginScreen() {
 			runCatching { Jelly.login(serverUrl, serverName.orEmpty(), username.trim(), password) }
 				.onFailure {
 					android.util.Log.w("EpycJelly", "Login failed", it)
-					error = "Connexion refusée. Vérifie l'identifiant et le mot de passe."
+					error = str(R.string.sign_in_refused_check_the_username_and_the_p)
 				}
 			busy = false
 		}
@@ -219,7 +221,7 @@ fun LoginScreen() {
 					) {
 						app.epyc.jelly.ui.components.JellyBrand(Modifier.padding(bottom = 4.dp), logoSize = if (compact) 84.dp else 124.dp, fontSize = if (compact) 28.sp else 40.sp)
 						if (!hasServer) {
-							T("Adresse de ton serveur Jellyfin", color = Abyss.TextDim)
+							T(str(R.string.address_of_your_jellyfin_server), color = Abyss.TextDim)
 							GlassTextField(
 								value = serverUrl,
 								onValueChange = { serverUrl = it },
@@ -228,14 +230,14 @@ fun LoginScreen() {
 								imeAction = ImeAction.Go,
 								onDone = ::connect,
 							)
-							PillButton(if (busy) "Connexion…" else "Continuer", onClick = ::connect, autoFocus = true, prominent = true)
+							PillButton(if (busy) str(R.string.connecting) else str(R.string.continue_text), onClick = ::connect, autoFocus = true, prominent = true)
 						} else {
-							T("Connecté à ${serverName.orEmpty()}", color = Abyss.TextDim)
-							GlassTextField(username, { username = it }, "Identifiant")
-							GlassTextField(password, { password = it }, "Mot de passe", password = true, imeAction = ImeAction.Go, onDone = ::login)
+							T(str(R.string.connected_to, serverName.orEmpty()), color = Abyss.TextDim)
+							GlassTextField(username, { username = it }, str(R.string.username))
+							GlassTextField(password, { password = it }, str(R.string.password), password = true, imeAction = ImeAction.Go, onDone = ::login)
 							Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-								PillButton(if (busy) "Connexion…" else "Se connecter", onClick = ::login, prominent = true, autoFocus = true)
-								PillButton("Changer de serveur", onClick = {
+								PillButton(if (busy) str(R.string.connecting) else str(R.string.sign_in), onClick = ::login, prominent = true, autoFocus = true)
+								PillButton(str(R.string.change_server), onClick = {
 									serverName = null
 									error = null
 								})
@@ -250,13 +252,13 @@ fun LoginScreen() {
 							horizontalAlignment = Alignment.CenterHorizontally,
 							modifier = Modifier.widthIn(max = 300.dp).glassPanel().padding(28.dp),
 						) {
-							T("Connexion rapide", style = Type.Section)
+							T(str(R.string.quick_connect), style = Type.Section)
 							T(
 								quickCode.orEmpty(),
 								style = Type.Display.copy(letterSpacing = 0.18.em),
 							)
 							T(
-								"Sur ton téléphone ou ton ordinateur : Jellyfin → profil → Connexion rapide, puis saisis ce code. Aucun mot de passe à taper ici.",
+								str(R.string.on_your_phone_or_computer_jellyfin_profile_q),
 								color = Abyss.TextDim,
 								style = Type.Label,
 								align = androidx.compose.ui.text.style.TextAlign.Center,

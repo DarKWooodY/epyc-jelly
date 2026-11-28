@@ -101,8 +101,8 @@ object Downloads {
 	/** A quality offered when downloading; null bitrate keeps the original file. */
 	class Quality(val label: String, val kbps: Int?)
 
-	val qualities = listOf(
-		Quality("Originale", null),
+	val qualities get() = listOf(
+		Quality(str(R.string.original), null),
 		Quality("1080p", 8_000),
 		Quality("720p", 4_000),
 		Quality("480p", 1_500),
@@ -191,8 +191,8 @@ object Downloads {
 			val ready = entries.count { it.complete && it.meta.item.type == BaseItemKind.AUDIO }
 			val summary = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
 				.setSmallIcon(R.drawable.ic_download_done_notification)
-				.setContentTitle("Musique téléchargée")
-				.setContentText(if (ready > 1) "$ready titres prêts à écouter sans connexion" else meta.label())
+				.setContentTitle(str(R.string.music_downloaded))
+				.setContentText(if (ready > 1) str(R.string.tracks_ready_offline, ready) else meta.label())
 				.setSubText(meta.item.album)
 				.setContentIntent(openDownloads())
 				.setOnlyAlertOnce(true)
@@ -203,9 +203,9 @@ object Downloads {
 		}
 		val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
 			.setSmallIcon(if (done) R.drawable.ic_download_done_notification else R.drawable.ic_download_notification)
-			.setContentTitle(if (done) "Téléchargement terminé" else "Téléchargement interrompu")
+			.setContentTitle(if (done) str(R.string.download_complete) else str(R.string.download_interrupted))
 			.setContentText(meta.label())
-			.setSubText(if (done) "${meta.quality} · ${formatBytes(download.bytesDownloaded)}" else "Ouvre l'application pour réessayer")
+			.setSubText(if (done) "${meta.quality} · ${formatBytes(download.bytesDownloaded)}" else str(R.string.open_the_app_to_try_again))
 			.setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(meta.label()))
 			.setContentIntent(openDownloads())
 			.setAutoCancel(true)
@@ -232,13 +232,13 @@ object Downloads {
 			.setShowWhen(false)
 
 		if (active == null || meta == null) {
-			return builder.setContentTitle("Téléchargements").setContentText("Préparation…").setProgress(0, 0, true).build()
+			return builder.setContentTitle(str(R.string.downloads)).setContentText(str(R.string.preparing)).setProgress(0, 0, true).build()
 		}
 		if (notMetRequirements != 0) {
 			return builder
-				.setContentTitle("Téléchargement en attente")
+				.setContentTitle(str(R.string.download_waiting))
 				.setContentText(meta.label())
-				.setSubText(if (Settings.downloadWifiOnly) "En attente du Wi-Fi" else "En attente du réseau")
+				.setSubText(if (Settings.downloadWifiOnly) str(R.string.waiting_for_wi_fi) else str(R.string.waiting_for_the_network))
 				.build()
 		}
 
@@ -261,13 +261,13 @@ object Downloads {
 		val left = (expected - bytes).coerceAtLeast(0)
 		val remaining = if (speed > 20_000 && left > 0) left / speed else -1L
 		val details = listOfNotNull(
-			"${formatBytes(bytes)} sur ${formatBytes(expected)}",
+			str(R.string.bytes_of_bytes, formatBytes(bytes), formatBytes(expected)),
 			if (speed > 20_000) "${formatBytes(speed)}/s" else null,
 			when {
 				remaining < 0 -> null
-				remaining < 60 -> "moins d'une minute"
+				remaining < 60 -> str(R.string.less_than_a_minute)
 				remaining < 3600 -> "reste ${remaining / 60 + 1} min"
-				else -> "reste ${remaining / 3600} h ${(remaining % 3600) / 60} min"
+				else -> str(R.string.time_left_hours, remaining / 3600, (remaining % 3600) / 60)
 			},
 		).joinToString(" · ")
 		return builder
@@ -278,11 +278,11 @@ object Downloads {
 					listOfNotNull(
 						listOfNotNull(meta.item.displaySubtitle(), meta.quality).joinToString(" · "),
 						details,
-						if (waiting > 0) "$waiting autre${if (waiting > 1) "s" else ""} en attente" else null,
+						if (waiting > 0) counted(waiting, R.string.one_other_waiting, R.string.others_waiting) else null,
 					).joinToString("\n")
 				)
 			)
-			.setSubText(if (waiting > 0) "+$waiting en attente" else null)
+			.setSubText(if (waiting > 0) str(R.string.plus_waiting, waiting) else null)
 			.setProgress(100, percent.toInt(), percent < 1f)
 			.build()
 	}
@@ -365,7 +365,7 @@ object Downloads {
 					}
 				preparing--
 			}
-			if (failures > 0) SyncPlay.notice = if (failures == 1) "Un téléchargement n'a pas pu démarrer" else "$failures téléchargements n'ont pas pu démarrer"
+			if (failures > 0) SyncPlay.notice = if (failures == 1) str(R.string.a_download_could_not_start) else str(R.string.downloads_could_not_start, failures)
 		}
 	}
 
@@ -375,14 +375,14 @@ object Downloads {
 		val media = api.mediaInfoApi.getPostedPlaybackInfo(
 			itemId = item.id,
 			data = PlaybackInfoDto(userId = Jelly.session.value?.userId),
-		).content.mediaSources.firstOrNull() ?: throw IllegalStateException("Aucune source pour ce titre")
+		).content.mediaSources.firstOrNull() ?: throw IllegalStateException(str(R.string.no_source_for_this_title))
 		val url = api.audioApi.getAudioStreamUrl(itemId = item.id, container = media.container, mediaSourceId = media.id, static = true)
 		val art = File(context.filesDir, "download-art").apply { mkdirs() }
 		val cover = fetch(Img.cover(item, 480), File(art, "${item.id}-cover.jpg"))
 		val meta = Meta(
 			item = item.copy(mediaSources = null, mediaStreams = null, people = null),
 			source = media,
-			quality = "Originale",
+			quality = str(R.string.original),
 			converted = false,
 			audioIndex = null,
 			estimatedBytes = media.size ?: 0L,
@@ -413,7 +413,7 @@ object Downloads {
 				allowVideoStreamCopy = original,
 				allowAudioStreamCopy = true,
 			),
-		).content.mediaSources.firstOrNull() ?: throw IllegalStateException("Aucune source pour ce titre")
+		).content.mediaSources.firstOrNull() ?: throw IllegalStateException(str(R.string.no_source_for_this_title))
 
 		var media = ask(null)
 		// The preferred language is baked into a converted file, which only carries one audio track
@@ -433,7 +433,7 @@ object Downloads {
 				tag = media.eTag,
 			)
 			transcodingUrl != null -> api.createUrl(transcodingUrl, ignorePathParameters = true)
-			else -> throw IllegalStateException("Le serveur ne propose aucun flux à télécharger")
+			else -> throw IllegalStateException(str(R.string.the_server_offers_no_stream_to_download))
 		}
 
 		val art = File(context.filesDir, "download-art").apply { mkdirs() }
@@ -452,7 +452,7 @@ object Downloads {
 		val meta = Meta(
 			item = item.copy(mediaSources = null, mediaStreams = null, people = null),
 			source = media,
-			quality = if (direct) "Originale" else if (original) "Originale (convertie)" else quality.label,
+			quality = if (direct) str(R.string.original) else if (original) str(R.string.original_converted) else quality.label,
 			converted = !direct,
 			audioIndex = audioIndex,
 			subtitles = subtitles,
@@ -592,8 +592,8 @@ object Downloads {
 
 /** "1,4 Go", "350 Mo". */
 fun formatBytes(bytes: Long): String = when {
-	bytes >= 1_000_000_000L -> "%.1f Go".format(bytes / 1_000_000_000f).replace('.', ',')
-	bytes >= 1_000_000L -> "${bytes / 1_000_000L} Mo"
-	bytes > 0 -> "${(bytes / 1000L).coerceAtLeast(1)} ko"
+	bytes >= 1_000_000_000L -> str(R.string.size_gigabytes, java.text.DecimalFormat("0.0").format(bytes / 1_000_000_000.0))
+	bytes >= 1_000_000L -> str(R.string.size_megabytes, bytes / 1_000_000L)
+	bytes > 0 -> str(R.string.size_kilobytes, (bytes / 1000L).coerceAtLeast(1))
 	else -> "—"
 }

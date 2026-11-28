@@ -29,6 +29,7 @@
 		android:label="@string/app_name"
 		android:supportsRtl="true"
 		android:theme="@style/Theme.EpycJelly"
+		android:localeConfig="@xml/locales_config"
 		android:usesCleartextTraffic="true">
 
 		<activity

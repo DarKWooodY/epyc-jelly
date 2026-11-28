@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -87,7 +88,8 @@ object SyncPlay {
 
 	// Jellyfin has no invitation of its own: it travels as a message between devices. Any app shows
 	// its text; EPYC Jelly recognises the header and offers to join in one press.
-	private const val INVITE_HEADER = "Regarder ensemble"
+	// The title of an invitation, in every language this app speaks: a member may use another one
+	private val INVITE_HEADERS = setOf("Regarder ensemble", "Watch together", "Ver juntos", "Gemeinsam ansehen")
 
 	/** Devices that can be invited: the ones the server lets this account see, apart from this one. */
 	suspend fun invitable(): List<org.jellyfin.sdk.model.api.SessionInfoDto> = runCatching {
@@ -104,8 +106,8 @@ object SyncPlay {
 			api.sessionApi.sendMessageCommand(
 				sessionId = id,
 				data = org.jellyfin.sdk.model.api.MessageCommand(
-					header = INVITE_HEADER,
-					text = "$me t'invite à regarder ensemble dans « ${current.groupName} »",
+					header = str(R.string.watch_together),
+					text = str(R.string.invites_you, me, current.groupName),
 					timeoutMs = 15_000,
 				),
 			)
@@ -116,7 +118,7 @@ object SyncPlay {
 	fun sendInvite(device: org.jellyfin.sdk.model.api.SessionInfoDto) {
 		scope.launch {
 			val sent = invite(device)
-			notice = if (sent) "Invitation envoyée à ${device.userName ?: device.deviceName.orEmpty()}" else "L'invitation n'a pas pu être envoyée"
+			notice = if (sent) str(R.string.invitation_sent_to, device.userName ?: device.deviceName.orEmpty()) else str(R.string.the_invitation_could_not_be_sent)
 		}
 	}
 
@@ -132,8 +134,8 @@ object SyncPlay {
 		val arguments = command.arguments
 		val text = arguments["Text"] ?: arguments["text"] ?: return
 		val header = arguments["Header"] ?: arguments["header"]
-		val groupName = Regex("«\\s*(.+?)\\s*»").find(text)?.groupValues?.get(1)
-		if (header == INVITE_HEADER && groupName != null) {
+		val groupName = Regex("[«“„]\\s*(.+?)\\s*[»”“]").find(text)?.groupValues?.get(1)
+		if (header in INVITE_HEADERS && groupName != null) {
 			if (group?.groupName != groupName || app.epyc.jelly.BuildConfig.DEBUG) invite = Invite(text, groupName)
 		} else {
 			// Any other message sent to this device (by the administrator for instance) is shown as is
@@ -253,11 +255,11 @@ object SyncPlay {
 				heldCommand = null
 			}
 			is SyncPlayUserJoinedUpdate -> {
-				notice = "${update.data} a rejoint le groupe"
+				notice = str(R.string.joined_the_group, update.data)
 				scope.launch { refreshGroup() }
 			}
 			is SyncPlayUserLeftUpdate -> {
-				notice = "${update.data} a quitté le groupe"
+				notice = str(R.string.left_the_group, update.data)
 				scope.launch { refreshGroup() }
 			}
 			is SyncPlayPlayQueueUpdate -> {
@@ -380,7 +382,7 @@ object SyncPlay {
 				api.syncPlayApi.syncPlaySetNewQueue(
 					PlayRequestDto(playingQueue = listOf(itemId), playingItemPosition = 0, startPositionTicks = startTicks)
 				)
-			}.onFailure { notice = "Le groupe n'a pas pu lancer ce titre" }
+			}.onFailure { notice = str(R.string.the_group_could_not_start_this_title) }
 		}
 	}
 

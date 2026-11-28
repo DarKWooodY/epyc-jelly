@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,28 +73,28 @@ fun CastPanel() {
 
 	val options = when {
 		device != null -> listOfNotNull(
-			if (Cast.nowPlaying != null) Option("Télécommande", Icons.Rounded.CastConnected, detail = Cast.nowPlaying?.displayTitle()) {
+			if (Cast.nowPlaying != null) Option(str(R.string.remote), Icons.Rounded.CastConnected, detail = Cast.nowPlaying?.displayTitle()) {
 				nav.castPanel = false
 				if (nav.current.screen != Screen.CastRemote) nav.push(Screen.CastRemote)
 			} else null,
-			Option("Déconnecter", Icons.Rounded.Close, detail = "La lecture s'arrête sur $device") {
+			Option(str(R.string.disconnect), Icons.Rounded.Close, detail = str(R.string.playback_stops_on, device)) {
 				Cast.disconnect()
 				nav.castPanel = false
 			},
-			Option("Fermer", detail = "Lance un titre : il sera lu sur $device") { nav.castPanel = false },
+			Option(str(R.string.close), detail = str(R.string.start_a_title_on, device)) { nav.castPanel = false },
 		)
 		else -> Cast.devices.map { found ->
 			Option(found.name, Icons.Rounded.Tv) { Cast.connect(found) }
-		} + Option("Fermer") { nav.castPanel = false }
+		} + Option(str(R.string.close)) { nav.castPanel = false }
 	}
 	OptionsDialog(
-		title = if (device != null) "Diffusion sur $device" else "Diffuser sur une TV",
+		title = if (device != null) str(R.string.casting_to, device) else str(R.string.cast_to_a_tv),
 		subtitle = when {
-			!usable -> "La diffusion n'est pas disponible sur cet appareil (services Google Play requis)"
-			device != null -> "Ce téléphone sert de télécommande"
+			!usable -> str(R.string.casting_is_not_available_on_this_device_goog)
+			device != null -> str(R.string.this_device_is_the_remote)
 			Cast.error != null -> Cast.error
-			Cast.devices.isEmpty() -> "Recherche de Chromecast et de TV sur le Wi-Fi…"
-			else -> "Choisis l'appareil"
+			Cast.devices.isEmpty() -> str(R.string.looking_for_chromecast_devices_and_tvs_on_th)
+			else -> str(R.string.choose_the_device)
 		},
 		options = options,
 		onDismiss = { nav.castPanel = false },
@@ -122,7 +124,7 @@ fun CastRemoteScreen() {
 		) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
 				app.epyc.jelly.ui.components.Icon(Icons.Rounded.Cast, tint = Abyss.TextDim, size = 18.dp)
-				T("Diffusion sur ${Cast.connectedTo.orEmpty()}", color = Abyss.TextDim)
+				T(str(R.string.casting_to, Cast.connectedTo.orEmpty()), color = Abyss.TextDim)
 			}
 			if (item != null) {
 				NetImage(
@@ -134,7 +136,7 @@ fun CastRemoteScreen() {
 			}
 			if (Cast.loading) {
 				JellyLoader(48.dp)
-				T("Préparation du flux par le serveur…", color = Abyss.TextDim)
+				T(str(R.string.the_server_is_preparing_the_stream), color = Abyss.TextDim)
 			} else {
 				val progress = if (Cast.durationMs > 0) (Cast.positionMs.toFloat() / Cast.durationMs).coerceIn(0f, 1f) else 0f
 				Row(
@@ -159,7 +161,7 @@ fun CastRemoteScreen() {
 						onClick = { Cast.togglePlay() },
 					)
 					PillButton("", icon = Icons.Rounded.Forward30, focusKey = "cast-forward", onClick = { Cast.seekBy(30_000) })
-					PillButton("Arrêter", icon = Icons.Rounded.Stop, focusKey = "cast-stop", onClick = { Cast.stop() })
+					PillButton(str(R.string.stop), icon = Icons.Rounded.Stop, focusKey = "cast-stop", onClick = { Cast.stop() })
 				}
 			}
 			Cast.error?.let { T(it, color = Abyss.Heart, align = TextAlign.Center) }

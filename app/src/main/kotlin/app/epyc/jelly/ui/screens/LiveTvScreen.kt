@@ -1,5 +1,8 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.data.counted
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -73,7 +76,7 @@ import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
 import org.jellyfin.sdk.model.api.TimerInfoDto
 import java.util.UUID
 
-private enum class TvTab(val label: String) { Channels("Chaînes"), Guide("Guide"), Recordings("Enregistrements"), Timers("Programmés") }
+private enum class TvTab(val label: String) { Channels(str(R.string.channels)), Guide(str(R.string.guide)), Recordings(str(R.string.recordings)), Timers(str(R.string.scheduled)) }
 
 /** The guide is asked for this many channels at a time, as the list is scrolled. */
 private const val GUIDE_CHUNK = 40
@@ -143,7 +146,7 @@ fun LiveTvScreen() {
 					notice = done
 					version++
 				}
-				.onFailure { notice = "Le serveur a refusé : ${it.message ?: "erreur inconnue"}" }
+				.onFailure { notice = str(R.string.server_refused, it.message ?: str(R.string.unknown_error)) }
 		}
 	}
 
@@ -151,10 +154,10 @@ fun LiveTvScreen() {
 		AuroraBackground()
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = if (compact) 12.dp else 30.dp)) {
 			Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(horizontal = Edge)) {
-				T("TV en direct", style = if (compact) Type.Title else Type.Display, maxLines = 1)
+				T(str(R.string.live_tv), style = if (compact) Type.Title else Type.Display, maxLines = 1)
 				channels?.takeIf { it.isNotEmpty() }?.let {
 					T(
-						"${it.size} chaîne${if (it.size > 1) "s" else ""}",
+						counted(it.size, R.string.one_channel, R.string.count_channels),
 						color = Abyss.TextDim,
 						modifier = Modifier.padding(start = 16.dp, bottom = if (compact) 3.dp else 8.dp),
 					)
@@ -173,10 +176,10 @@ fun LiveTvScreen() {
 			// In the guide the channels that have programmes come first: the others have nothing to show
 			val guided = remember(list) { list.orEmpty().sortedByDescending { it.currentProgram != null } }
 			when {
-				failed -> Empty("Impossible de joindre le serveur.")
+				failed -> Empty(str(R.string.could_not_reach_the_server_2))
 				list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
 				list.isEmpty() && tab != TvTab.Recordings -> Empty(
-					"Aucune chaîne pour l'instant.\nLa TV en direct se règle sur le serveur Jellyfin : Tableau de bord › TV en direct, en ajoutant un tuner ou une liste M3U.",
+					str(R.string.no_channel_yet_nlive_tv_is_set_up_on_the_jel),
 				)
 				tab == TvTab.Channels -> LazyVerticalGrid(
 					columns = GridCells.Adaptive(if (compact) 280.dp else 250.dp),
@@ -209,7 +212,7 @@ fun LiveTvScreen() {
 					val found = recordings
 					when {
 						found == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
-						found.isEmpty() -> Empty("Aucun enregistrement.\nChoisis un programme dans le guide pour l'enregistrer.")
+						found.isEmpty() -> Empty(str(R.string.no_recording_nchoose_a_programme_in_the_guid))
 						else -> LazyVerticalGrid(
 							columns = GridCells.Adaptive(if (compact) 150.dp else 224.dp),
 							horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -233,26 +236,26 @@ fun LiveTvScreen() {
 					val planned = timers
 					when {
 						planned == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
-						planned.isEmpty() && seriesTimers.isEmpty() -> Empty("Rien n'est programmé.\nChoisis un programme à venir dans le guide.")
+						planned.isEmpty() && seriesTimers.isEmpty() -> Empty(str(R.string.nothing_is_scheduled_nchoose_an_upcoming_pro))
 						else -> LazyColumn(
 							verticalArrangement = Arrangement.spacedBy(4.dp),
 							contentPadding = PaddingValues(start = Edge - 14.dp, end = Edge - 14.dp, top = 6.dp, bottom = 40.dp),
 							modifier = Modifier.fillMaxSize(),
 						) {
-							if (seriesTimers.isNotEmpty()) item { T("Séries", style = Type.Section, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)) }
+							if (seriesTimers.isNotEmpty()) item { T(str(R.string.series), style = Type.Section, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)) }
 							itemsIndexed(seriesTimers, key = { _, timer -> "s-" + timer.id }) { _, timer ->
 								TimerLine(
 									icon = Icons.Rounded.Repeat,
 									title = timer.name.orEmpty(),
 									detail = listOfNotNull(
-										if (timer.recordAnyChannel == true) "Toutes les chaînes" else timer.channelName,
-										if (timer.recordNewOnly == true) "nouveaux épisodes" else "tous les épisodes",
+										if (timer.recordAnyChannel == true) str(R.string.all_channels) else timer.channelName,
+										if (timer.recordNewOnly == true) str(R.string.new_episodes) else str(R.string.all_episodes),
 									).joinToString(" · "),
 									focusKey = "tv-st-${timer.id}",
 									onClick = { chosenSeries = timer },
 								)
 							}
-							if (planned.isNotEmpty()) item { T("À venir", style = Type.Section, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp)) }
+							if (planned.isNotEmpty()) item { T(str(R.string.upcoming), style = Type.Section, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp)) }
 							itemsIndexed(planned, key = { _, timer -> "t-" + timer.id }) { _, timer ->
 								TimerLine(
 									icon = Icons.Rounded.FiberManualRecord,
@@ -290,25 +293,25 @@ fun LiveTvScreen() {
 			subtitle = listOfNotNull(program.programLine(), channel?.name ?: program.channelName, airTime(program.startDate, program.endDate)).joinToString(" · "),
 			onDismiss = { chosenProgram = null },
 			options = buildList {
-				if (onAir && channel != null) add(Option("Regarder", Icons.Rounded.PlayArrow, detail = "En direct sur ${channel.name.orEmpty()}") {
+				if (onAir && channel != null) add(Option(str(R.string.watch), Icons.Rounded.PlayArrow, detail = str(R.string.live_on, channel.name.orEmpty())) {
 					chosenProgram = null
 					nav.play(channel)
 				})
 				val timerId = program.timerId
-				if (timerId != null) add(Option("Annuler l'enregistrement", Icons.Rounded.Close) {
+				if (timerId != null) add(Option(str(R.string.cancel_the_recording), Icons.Rounded.Close) {
 					chosenProgram = null
-					act("Enregistrement annulé") { LiveTv.cancel(timerId) }
-				}) else add(Option("Enregistrer", Icons.Rounded.FiberManualRecord, detail = if (onAir) "À partir de maintenant" else "Ce programme seulement") {
+					act(str(R.string.recording_cancelled)) { LiveTv.cancel(timerId) }
+				}) else add(Option(str(R.string.record), Icons.Rounded.FiberManualRecord, detail = if (onAir) str(R.string.from_now_on) else str(R.string.this_programme_only)) {
 					chosenProgram = null
-					act("Enregistrement programmé") { LiveTv.record(programId) }
+					act(str(R.string.recording_scheduled)) { LiveTv.record(programId) }
 				})
 				val seriesTimerId = program.seriesTimerId
-				if (seriesTimerId != null) add(Option("Ne plus enregistrer la série", Icons.Rounded.Close) {
+				if (seriesTimerId != null) add(Option(str(R.string.stop_recording_the_series), Icons.Rounded.Close) {
 					chosenProgram = null
-					act("Série retirée des enregistrements") { LiveTv.cancelSeries(seriesTimerId) }
-				}) else if (program.isSeries == true) add(Option("Enregistrer la série", Icons.Rounded.Repeat, detail = "Tous les épisodes à venir") {
+					act(str(R.string.series_removed_from_the_recordings)) { LiveTv.cancelSeries(seriesTimerId) }
+				}) else if (program.isSeries == true) add(Option(str(R.string.record_the_series), Icons.Rounded.Repeat, detail = str(R.string.every_upcoming_episode)) {
 					chosenProgram = null
-					act("Série programmée") { LiveTv.recordSeries(programId) }
+					act(str(R.string.series_scheduled)) { LiveTv.recordSeries(programId) }
 				})
 				program.overview?.takeIf { it.isNotBlank() }?.let { add(Option(it.take(220) + if (it.length > 220) "…" else "", onClick = {})) }
 			},
@@ -320,18 +323,18 @@ fun LiveTvScreen() {
 			subtitle = listOfNotNull(recording.programLine(), recording.channelName, airTime(recording.startDate, recording.endDate)).joinToString(" · "),
 			onDismiss = { chosenRecording = null },
 			options = listOf(
-				Option("Lire", Icons.Rounded.PlayArrow) {
+				Option(str(R.string.play), Icons.Rounded.PlayArrow) {
 					chosenRecording = null
 					nav.play(recording)
 				},
-				Option("Lire depuis le début", Icons.Rounded.PlayArrow) {
+				Option(str(R.string.play_from_the_beginning), Icons.Rounded.PlayArrow) {
 					chosenRecording = null
 					nav.play(recording, fromStart = true)
 				},
-				Option("Supprimer", Icons.Rounded.Delete, detail = "Le fichier est effacé du serveur") {
+				Option(str(R.string.delete), Icons.Rounded.Delete, detail = str(R.string.the_file_is_deleted_from_the_server)) {
 					chosenRecording = null
 					recordings = recordings?.filter { it.id != recording.id }
-					act("Enregistrement supprimé") { LiveTv.deleteRecording(recording.id) }
+					act(str(R.string.recording_deleted)) { LiveTv.deleteRecording(recording.id) }
 				},
 			),
 		)
@@ -342,9 +345,9 @@ fun LiveTvScreen() {
 			subtitle = listOfNotNull(timer.channelName, airTime(timer.startDate, timer.endDate)).joinToString(" · "),
 			onDismiss = { chosenTimer = null },
 			options = listOf(
-				Option("Annuler l'enregistrement", Icons.Rounded.Close) {
+				Option(str(R.string.cancel_the_recording), Icons.Rounded.Close) {
 					chosenTimer = null
-					timer.id?.let { id -> act("Enregistrement annulé") { LiveTv.cancel(id) } }
+					timer.id?.let { id -> act(str(R.string.recording_cancelled)) { LiveTv.cancel(id) } }
 				},
 			),
 		)
@@ -352,12 +355,12 @@ fun LiveTvScreen() {
 	chosenSeries?.let { timer ->
 		OptionsDialog(
 			title = timer.name.orEmpty(),
-			subtitle = "Enregistrement de la série",
+			subtitle = str(R.string.series_recording),
 			onDismiss = { chosenSeries = null },
 			options = listOf(
-				Option("Ne plus enregistrer la série", Icons.Rounded.Close) {
+				Option(str(R.string.stop_recording_the_series), Icons.Rounded.Close) {
 					chosenSeries = null
-					timer.id?.let { id -> act("Série retirée des enregistrements") { LiveTv.cancelSeries(id) } }
+					timer.id?.let { id -> act(str(R.string.series_removed_from_the_recordings)) { LiveTv.cancelSeries(id) } }
 				},
 			),
 		)
@@ -421,7 +424,7 @@ private fun ChannelCard(channel: BaseItemDto, focusKey: String, autoFocus: Boole
 						Box(Modifier.weight(1f).height(3.dp).clip(Abyss.PillShape).background(if (focused) Color(0x33000000) else Abyss.ProgressTrack)) {
 							Box(Modifier.fillMaxWidth(progress).height(3.dp).background(if (focused) Abyss.OnLight else Abyss.Progress))
 						}
-						program.endDate?.let { T("fin " + it.clock(), style = Type.Caption, color = secondary) }
+						program.endDate?.let { T(str(R.string.ends_short, it.clock()), style = Type.Caption, color = secondary) }
 					}
 				}
 			}
@@ -439,7 +442,7 @@ private fun GuideRow(channel: BaseItemDto, programs: List<BaseItemDto>?, onChann
 		}
 		when {
 			programs == null -> Box(Modifier.padding(start = Edge).width(220.dp).height(64.dp).clip(RoundedCornerShape(12.dp)).background(Abyss.Glass))
-			programs.isEmpty() -> PillButton("Regarder la chaîne", icon = Icons.Rounded.PlayArrow, focusKey = "tv-g-${channel.id}", modifier = Modifier.padding(start = Edge), onClick = onChannel)
+			programs.isEmpty() -> PillButton(str(R.string.watch_the_channel), icon = Icons.Rounded.PlayArrow, focusKey = "tv-g-${channel.id}", modifier = Modifier.padding(start = Edge), onClick = onChannel)
 			else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = Edge)) {
 				items(programs, key = { it.id }) { program ->
 					ProgramCard(program, focusKey = "tv-p-${program.id}", onClick = { onProgram(program) })
@@ -466,7 +469,7 @@ private fun ProgramCard(program: BaseItemDto, focusKey: String, onClick: () -> U
 		Column(Modifier.width(220.dp).background(background).padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
 				T(
-					if (progress != null) "En ce moment" else airTime(program.startDate, null).orEmpty(),
+					if (progress != null) str(R.string.on_now) else airTime(program.startDate, null).orEmpty(),
 					style = Type.Caption,
 					color = secondary,
 					maxLines = 1,
@@ -475,7 +478,7 @@ private fun ProgramCard(program: BaseItemDto, focusKey: String, onClick: () -> U
 				if (program.timerId != null || program.seriesTimerId != null) Icon(Icons.Rounded.FiberManualRecord, tint = Abyss.Heart, size = 10.dp)
 			}
 			T(program.name.orEmpty(), style = Type.BodyStrong, color = primary, maxLines = 1)
-			T(program.programLine() ?: program.endDate?.let { "jusqu'à " + it.clock() }.orEmpty(), style = Type.Label, color = secondary, maxLines = 1)
+			T(program.programLine() ?: program.endDate?.let { str(R.string.until_time, it.clock()) }.orEmpty(), style = Type.Label, color = secondary, maxLines = 1)
 			if (progress != null) Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp).clip(Abyss.PillShape).background(if (focused) Color(0x33000000) else Abyss.ProgressTrack)) {
 				Box(Modifier.fillMaxWidth(progress).height(3.dp).background(if (focused) Abyss.OnLight else Abyss.Progress))
 			}

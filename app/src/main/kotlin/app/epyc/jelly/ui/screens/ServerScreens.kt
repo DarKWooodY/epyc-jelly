@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -104,8 +106,8 @@ fun QuickConnectScreen() {
 			}.getOrDefault(false)
 			busy = false
 			approved = ok
-			message = if (ok) "C'est validé : l'autre appareil se connecte à ton compte."
-			else "Code inconnu ou expiré. Vérifie celui affiché sur l'autre appareil."
+			message = if (ok) str(R.string.approved_the_other_device_is_signing_in_to_y)
+			else str(R.string.unknown_or_expired_code_check_the_one_shown)
 			code = ""
 		}
 	}
@@ -139,9 +141,9 @@ fun QuickConnectScreen() {
 				.verticalScroll(rememberScrollState())
 				.padding(horizontal = Edge, vertical = 20.dp),
 		) {
-			T("Connecter un autre appareil", style = Type.Title, align = TextAlign.Center)
+			T(str(R.string.sign_in_another_device), style = Type.Title, align = TextAlign.Center)
 			T(
-				"Sur l'autre appareil, choisis « Quick Connect » à la connexion : un code à 6 chiffres s'affiche. Saisis-le ici.",
+				str(R.string.on_the_other_device_choose_quick_connect_whe),
 				color = Abyss.TextDim,
 				align = TextAlign.Center,
 				modifier = Modifier.widthIn(max = 460.dp),
@@ -246,13 +248,13 @@ fun ActivityScreen() {
 		) {
 			item {
 				Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-					T("Activité", style = if (compact) Type.Title else Type.Display)
+					T(str(R.string.activity), style = if (compact) Type.Title else Type.Display)
 					T(
 						when {
 							sessions == null -> ""
-							playing.isEmpty() -> "Aucune lecture en cours"
-							playing.size == 1 -> "1 lecture en cours"
-							else -> "${playing.size} lectures en cours"
+							playing.isEmpty() -> str(R.string.nothing_is_playing)
+							playing.size == 1 -> str(R.string.one_stream_playing)
+							else -> str(R.string.streams_playing, playing.size)
 						},
 						color = Abyss.TextDim,
 						modifier = Modifier.padding(bottom = if (compact) 3.dp else 8.dp),
@@ -261,7 +263,7 @@ fun ActivityScreen() {
 			}
 			if (sessions == null) item {
 				Box(Modifier.fillMaxWidth().padding(top = 60.dp), contentAlignment = Alignment.Center) {
-					if (failed) T("Impossible de lire l'activité du serveur.", color = Abyss.TextDim) else JellyLoader(56.dp)
+					if (failed) T(str(R.string.could_not_read_the_server_s_activity), color = Abyss.TextDim) else JellyLoader(56.dp)
 				}
 			}
 			items(playing, key = { "p-${it.id}" }) { session ->
@@ -270,7 +272,7 @@ fun ActivityScreen() {
 				}
 			}
 			if (idle.isNotEmpty()) {
-				item { T("APPAREILS CONNECTÉS", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 10.dp)) }
+				item { T(str(R.string.connected_devices), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 10.dp)) }
 				items(idle, key = { "i-${it.id}" }) { session ->
 					Focusable(onClick = {}, shape = RoundedCornerShape(14.dp), scale = 1.01f, focusKey = "i-${session.id}", autoFocus = playing.isEmpty() && session == idle.first(), modifier = Modifier.fillMaxWidth()) { _ ->
 						Row(
@@ -280,7 +282,7 @@ fun ActivityScreen() {
 						) {
 							Icon(Icons.Rounded.Devices, tint = Abyss.TextDim, size = 18.dp)
 							Column(Modifier.weight(1f)) {
-								T(session.userName ?: "Personne de connecté", style = Type.BodyStrong, maxLines = 1)
+								T(session.userName ?: str(R.string.nobody_is_connected), style = Type.BodyStrong, maxLines = 1)
 								T(session.deviceLine(), style = Type.Label, color = Abyss.TextDim, maxLines = 1)
 							}
 						}
@@ -314,10 +316,10 @@ private fun PlayingCard(session: SessionInfoDto, compact: Boolean, autoFocus: Bo
 	)
 	// …and what actually reaches the screen
 	val delivery = when (state?.playMethod) {
-		PlayMethod.DIRECT_PLAY -> "Lecture directe"
-		PlayMethod.DIRECT_STREAM -> "Flux direct"
-		PlayMethod.TRANSCODE -> "Transcodage"
-		else -> if (transcode != null) "Transcodage" else "Lecture directe"
+		PlayMethod.DIRECT_PLAY -> str(R.string.direct_play)
+		PlayMethod.DIRECT_STREAM -> str(R.string.direct_stream)
+		PlayMethod.TRANSCODE -> str(R.string.transcoding)
+		else -> if (transcode != null) str(R.string.transcoding) else str(R.string.direct_play)
 	}
 	val delivered = transcode?.let {
 		listOfNotNull(

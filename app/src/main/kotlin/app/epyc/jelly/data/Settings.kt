@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.compose.runtime.getValue
@@ -28,54 +29,54 @@ object Settings {
 	private lateinit var prefs: SharedPreferences
 
 	/** Quality ceilings, in kilobits per second. Above the ceiling the server converts the video. */
-	val bitrateChoices = listOf(
-		Choice(200_000, "Maximale"),
+	val bitrateChoices get() = listOf(
+		Choice(200_000, str(R.string.maximum)),
 		Choice(40_000, "4K"),
 		Choice(10_000, "1080p"),
 		Choice(4_000, "720p"),
 		Choice(1_500, "480p"),
 	)
-	val audioChoices = listOf(
-		Choice("", "Choix du serveur"),
-		Choice("fr", "Français"),
-		Choice("en", "Anglais"),
-		Choice("ja", "Japonais"),
-		Choice("es", "Espagnol"),
-		Choice("de", "Allemand"),
-		Choice("it", "Italien"),
+	val audioChoices get() = listOf(
+		Choice("", str(R.string.server_s_choice)),
+		Choice("fr", str(R.string.french)),
+		Choice("en", str(R.string.english)),
+		Choice("ja", str(R.string.japanese)),
+		Choice("es", str(R.string.spanish)),
+		Choice("de", str(R.string.german)),
+		Choice("it", str(R.string.italian)),
 	)
-	val subtitleChoices = listOf(
-		Choice("", "Choix du serveur"),
-		Choice("off", "Désactivés"),
-		Choice("fr", "Français"),
-		Choice("en", "Anglais"),
-		Choice("es", "Espagnol"),
-		Choice("de", "Allemand"),
-		Choice("it", "Italien"),
+	val subtitleChoices get() = listOf(
+		Choice("", str(R.string.server_s_choice)),
+		Choice("off", str(R.string.off)),
+		Choice("fr", str(R.string.french)),
+		Choice("en", str(R.string.english)),
+		Choice("es", str(R.string.spanish)),
+		Choice("de", str(R.string.german)),
+		Choice("it", str(R.string.italian)),
 	)
-	val subtitleSizeChoices = listOf(
-		Choice(0.036f, "Petits"),
-		Choice(0.046f, "Moyens"),
-		Choice(0.058f, "Grands"),
-		Choice(0.072f, "Très grands"),
+	val subtitleSizeChoices get() = listOf(
+		Choice(0.036f, str(R.string.small)),
+		Choice(0.046f, str(R.string.medium)),
+		Choice(0.058f, str(R.string.large)),
+		Choice(0.072f, str(R.string.very_large)),
 	)
-	val subtitleBackgroundChoices = listOf(
-		Choice("outline", "Aucun (contour)"),
-		Choice("dim", "Fond sombre"),
-		Choice("black", "Fond noir"),
+	val subtitleBackgroundChoices get() = listOf(
+		Choice("outline", str(R.string.none_outline)),
+		Choice("dim", str(R.string.dark_background)),
+		Choice("black", str(R.string.black_background)),
 	)
 	/** How the picture fills the screen in the player. */
-	val videoScaleChoices = listOf(
-		Choice("fit", "Adapté"),
-		Choice("zoom", "Plein écran (rogné)"),
-		Choice("stretch", "Étiré"),
+	val videoScaleChoices get() = listOf(
+		Choice("fit", str(R.string.fit)),
+		Choice("zoom", str(R.string.fill_the_screen_cropped)),
+		Choice("stretch", str(R.string.stretched)),
 		Choice("16:9", "16:9"),
 		Choice("4:3", "4:3"),
 	)
-	val ambientChoices = listOf(
-		Choice(AmbientMode.VIDEO, "Vidéo et musique"),
-		Choice(AmbientMode.MUSIC, "Musique seulement"),
-		Choice(AmbientMode.OFF, "Désactivée"),
+	val ambientChoices get() = listOf(
+		Choice(AmbientMode.VIDEO, str(R.string.video_and_music)),
+		Choice(AmbientMode.MUSIC, str(R.string.music_only)),
+		Choice(AmbientMode.OFF, str(R.string.off_2)),
 	)
 
 	var maxBitrateKbps by mutableStateOf(200_000)
@@ -179,7 +180,7 @@ object Settings {
 	/** Name of a language preference, including one learnt from the player that is not in the list. */
 	fun languageLabel(choices: List<Choice<String>>, value: String): String =
 		choices.firstOrNull { it.value == value }?.label
-			?: java.util.Locale(value).getDisplayLanguage(java.util.Locale.FRENCH).replaceFirstChar { it.uppercase() }
+			?: java.util.Locale(value).getDisplayLanguage(java.util.Locale.getDefault()).replaceFirstChar { it.uppercase() }
 
 	/** The viewer picked an audio track in the player. */
 	fun learnAudio(stream: MediaStream?) {

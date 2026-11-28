@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -94,41 +96,41 @@ fun ItemMenu(item: BaseItemDto) {
 	val seriesId = item.seriesId
 
 	val options = buildList {
-		if (playable) add(Option(if (resumable) "Reprendre" else "Lecture", Icons.Rounded.PlayArrow) {
+		if (playable) add(Option(if (resumable) str(R.string.resume) else str(R.string.play_2), Icons.Rounded.PlayArrow) {
 			close()
 			nav.play(item)
 		})
-		if (playable && resumable) add(Option("Lire depuis le début", Icons.Rounded.Replay) {
+		if (playable && resumable) add(Option(str(R.string.play_from_the_beginning), Icons.Rounded.Replay) {
 			close()
 			nav.play(item, fromStart = true)
 		})
-		add(Option("Voir la fiche", Icons.Rounded.Info) {
+		add(Option(str(R.string.open_the_page), Icons.Rounded.Info) {
 			close()
 			nav.open(item)
 		})
 		// Pointless when the menu was opened from the page of that very series
 		val onSeriesPage = (nav.current.screen as? Screen.Details)?.id == seriesId
-		if (item.type == BaseItemKind.EPISODE && seriesId != null && !onSeriesPage) add(Option("Aller à la série", Icons.Rounded.Tv) {
+		if (item.type == BaseItemKind.EPISODE && seriesId != null && !onSeriesPage) add(Option(str(R.string.go_to_the_show), Icons.Rounded.Tv) {
 			close()
 			nav.push(Screen.Details(seriesId))
 		})
 		val existing = app.epyc.jelly.data.Downloads.find(item.id)
-		if (existing != null) add(Option("Supprimer le téléchargement", Icons.Rounded.Close) {
+		if (existing != null) add(Option(str(R.string.delete_the_download), Icons.Rounded.Close) {
 			app.epyc.jelly.data.Downloads.remove(existing)
 			close()
 		}) else downloadTargetFor(item)?.let { target ->
-			add(Option(if (item.type == BaseItemKind.SERIES) "Télécharger la série" else "Télécharger", Icons.Rounded.Download) {
+			add(Option(if (item.type == BaseItemKind.SERIES) str(R.string.download_the_show) else str(R.string.download), Icons.Rounded.Download) {
 				close()
 				nav.downloadTarget = target
 			})
 		}
 		if (item.type == BaseItemKind.EPISODE) seasonDownloadTarget(item)?.let { target ->
-			add(Option("Télécharger la saison", Icons.Rounded.Download) {
+			add(Option(str(R.string.download_the_season), Icons.Rounded.Download) {
 				close()
 				nav.downloadTarget = target
 			})
 		}
-		add(Option(if (played) "Marquer comme non vu" else "Marquer comme vu", Icons.Rounded.Check) {
+		add(Option(if (played) str(R.string.mark_as_unwatched) else str(R.string.mark_as_watched), Icons.Rounded.Check) {
 			scope.launch {
 				runCatching { Repo.setPlayed(item.id, !played) }
 				HomeStore.refresh()
@@ -137,7 +139,7 @@ fun ItemMenu(item: BaseItemDto) {
 			}
 		})
 		add(Option(
-			label = if (favorite) "Retirer des favoris" else "Ajouter aux favoris",
+			label = if (favorite) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites),
 			icon = if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
 		) {
 			scope.launch {
@@ -171,25 +173,25 @@ private fun MusicMenu(item: BaseItemDto) {
 		close()
 		scope.launch {
 			runCatching { Repo.tracksOf(item) }
-				.onSuccess { if (it.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = "Aucun titre à lire" else action(it) }
-				.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de joindre le serveur" }
+				.onSuccess { if (it.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = str(R.string.no_track_to_play) else action(it) }
+				.onFailure { app.epyc.jelly.data.SyncPlay.notice = str(R.string.could_not_reach_the_server) }
 		}
 	}
 
 	playlists?.let { list ->
 		OptionsDialog(
-			title = "Ajouter à une playlist",
-			subtitle = if (list.isEmpty()) "Aucune playlist de musique sur ce compte" else item.name,
+			title = str(R.string.add_to_a_playlist),
+			subtitle = if (list.isEmpty()) str(R.string.no_music_playlist_on_this_account) else item.name,
 			options = list.map { playlist ->
 				Option(playlist.name.orEmpty(), Icons.Rounded.Add) {
 					playlists = null
 					close()
 					scope.launch {
 						val added = runCatching { Repo.addToPlaylist(playlist.id, Repo.tracksOf(item).map { it.id }) }.isSuccess
-						app.epyc.jelly.data.SyncPlay.notice = if (added) "Ajouté à « ${playlist.name.orEmpty()} »" else "L'ajout a échoué"
+						app.epyc.jelly.data.SyncPlay.notice = if (added) str(R.string.added_to, playlist.name.orEmpty()) else str(R.string.could_not_add_it)
 					}
 				}
-			} + Option("Retour") { playlists = null },
+			} + Option(str(R.string.back)) { playlists = null },
 			onDismiss = { playlists = null },
 		)
 		return
@@ -198,59 +200,59 @@ private fun MusicMenu(item: BaseItemDto) {
 	val single = item.type == BaseItemKind.AUDIO
 	val downloaded = if (single) app.epyc.jelly.data.Downloads.find(item.id) else null
 	val options = buildList {
-		add(Option("Lire", Icons.Rounded.PlayArrow) {
+		add(Option(str(R.string.play), Icons.Rounded.PlayArrow) {
 			withTracks { tracks ->
 				music.play(context, tracks)
 				if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
 			}
 		})
-		if (!single) add(Option("Lecture aléatoire", Icons.Rounded.Replay) {
+		if (!single) add(Option(str(R.string.shuffle_2), Icons.Rounded.Replay) {
 			withTracks { tracks ->
 				music.play(context, tracks, tracks.indices.random(), shuffled = true)
 				if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
 			}
 		})
-		add(Option("Lire ensuite", Icons.Rounded.Add, detail = "Juste après le titre en cours") {
+		add(Option(str(R.string.play_next), Icons.Rounded.Add, detail = str(R.string.right_after_the_current_track)) {
 			withTracks { tracks ->
 				music.add(context, tracks, next = true)
-				app.epyc.jelly.data.SyncPlay.notice = "Sera lu ensuite"
+				app.epyc.jelly.data.SyncPlay.notice = str(R.string.will_play_next)
 			}
 		})
-		add(Option("Ajouter à la file", Icons.Rounded.Add, detail = "À la fin de la file de lecture") {
+		add(Option(str(R.string.add_to_the_queue), Icons.Rounded.Add, detail = str(R.string.at_the_end_of_the_queue)) {
 			withTracks { tracks ->
 				music.add(context, tracks, next = false)
-				app.epyc.jelly.data.SyncPlay.notice = "Ajouté à la file de lecture"
+				app.epyc.jelly.data.SyncPlay.notice = str(R.string.added_to_the_queue)
 			}
 		})
-		add(Option("Mix instantané", Icons.Rounded.Groups, detail = "Des titres proches, choisis par le serveur") {
+		add(Option(str(R.string.instant_mix), Icons.Rounded.Groups, detail = str(R.string.similar_tracks_picked_by_the_server)) {
 			close()
 			scope.launch {
 				val mix = runCatching { Repo.instantMix(item.id) }.getOrDefault(emptyList())
-				if (mix.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = "Le serveur n'a rien trouvé de proche" else {
+				if (mix.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = str(R.string.the_server_found_nothing_similar) else {
 					music.play(context, mix)
 					if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
 				}
 			}
 		})
-		if (item.type != BaseItemKind.PLAYLIST) add(Option("Ajouter à une playlist", Icons.Rounded.Add) {
+		if (item.type != BaseItemKind.PLAYLIST) add(Option(str(R.string.add_to_a_playlist), Icons.Rounded.Add) {
 			scope.launch { playlists = runCatching { Repo.musicPlaylists() }.getOrDefault(emptyList()) }
 		})
 		val albumId = item.albumId
-		if (single && albumId != null && (nav.current.screen as? Screen.Album)?.id != albumId) add(Option("Voir l'album", Icons.Rounded.Info) {
+		if (single && albumId != null && (nav.current.screen as? Screen.Album)?.id != albumId) add(Option(str(R.string.open_the_album), Icons.Rounded.Info) {
 			close()
 			nav.push(Screen.Album(albumId))
 		})
-		add(Option(if (favorite) "Retirer des favoris" else "Ajouter aux favoris", if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
+		add(Option(if (favorite) str(R.string.remove_from_favourites) else str(R.string.add_to_favourites), if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
 			val wanted = !favorite
 			favorite = wanted
 			close()
 			scope.launch { runCatching { Repo.setFavorite(item.id, wanted) } }
 		})
-		if (downloaded != null) add(Option("Supprimer le téléchargement", Icons.Rounded.Close) {
+		if (downloaded != null) add(Option(str(R.string.delete_the_download), Icons.Rounded.Close) {
 			app.epyc.jelly.data.Downloads.remove(downloaded)
 			close()
 		}) else downloadTargetFor(item)?.let { target ->
-			add(Option("Télécharger", Icons.Rounded.Download, detail = "Pour écouter sans connexion") {
+			add(Option(str(R.string.download), Icons.Rounded.Download, detail = str(R.string.to_listen_offline)) {
 				close()
 				nav.downloadTarget = target
 			})
@@ -299,7 +301,7 @@ fun ProfileScreen() {
 				T(session?.serverName.orEmpty(), color = Abyss.TextDim, maxLines = 1)
 				T(session?.serverUrl.orEmpty(), color = Abyss.TextFaint, style = Type.Label, maxLines = 1)
 				PillButton(
-					text = "Se déconnecter",
+					text = str(R.string.sign_out),
 					focusKey = "logout",
 					onClick = {
 						leaveSession(scope)
@@ -318,9 +320,9 @@ fun ProfileScreen() {
 					Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
 						JellyBrand(logoSize = 64.dp, fontSize = 24.sp)
 						T(session?.userName.orEmpty(), style = Type.Title, maxLines = 1)
-						T("${session?.serverName.orEmpty()} · version ${BuildConfig.VERSION_NAME}", color = Abyss.TextDim, style = Type.Label, maxLines = 1)
+						T(str(R.string.server_and_version, session?.serverName.orEmpty(), BuildConfig.VERSION_NAME), color = Abyss.TextDim, style = Type.Label, maxLines = 1)
 						PillButton(
-							text = "Se déconnecter",
+							text = str(R.string.sign_out),
 							focusKey = "logout-compact",
 							onClick = {
 								leaveSession(scope)
@@ -329,121 +331,121 @@ fun ProfileScreen() {
 						)
 					}
 				}
-				item { SectionTitle("Compte") }
+				item { SectionTitle(str(R.string.account)) }
 				item {
 					val count = Jelly.accounts.size
 					SettingRow(
-						"Changer de compte",
-						"Plusieurs personnes, ou plusieurs serveurs, sur le même appareil",
-						if (count > 1) "$count comptes" else "Ajouter",
+						str(R.string.switch_account),
+						str(R.string.several_people_or_several_servers_on_the_sam),
+						if (count > 1) str(R.string.count_accounts, count) else str(R.string.add),
 						autoFocus = true,
 					) { showAccounts = true }
 				}
-				item { SectionTitle("Serveur") }
+				item { SectionTitle(str(R.string.server)) }
 				item {
-					SettingRow("Activité", "Qui regarde quoi, sur quel appareil et en quelle qualité", "Voir") {
+					SettingRow(str(R.string.activity), str(R.string.who_is_watching_what_on_which_device_and_in), str(R.string.view)) {
 						nav.push(Screen.Activity)
 					}
 				}
 				item {
-					SettingRow("Connecter un autre appareil", "Valider le code Quick Connect affiché sur une TV ou un téléphone", "Saisir le code") {
+					SettingRow(str(R.string.sign_in_another_device), str(R.string.approve_the_quick_connect_code_shown_on_a_tv), str(R.string.enter_the_code)) {
 						nav.push(Screen.QuickConnect)
 					}
 				}
-				item { SectionTitle("Hors ligne") }
+				item { SectionTitle(str(R.string.offline)) }
 				item {
 					val count = app.epyc.jelly.data.Downloads.entries.size
-					SettingRow("Téléchargements", "Films et épisodes gardés sur l'appareil", if (count == 0) "Aucun" else "$count") {
+					SettingRow(str(R.string.downloads), str(R.string.films_and_episodes_kept_on_the_device), if (count == 0) str(R.string.none) else "$count") {
 						nav.push(Screen.Downloads)
 					}
 				}
 				item {
-					SettingRow("Télécharger en Wi-Fi uniquement", "Sinon les données mobiles sont aussi utilisées", if (Settings.downloadWifiOnly) "Oui" else "Non") {
+					SettingRow(str(R.string.download_on_wi_fi_only), str(R.string.otherwise_mobile_data_is_used_too), if (Settings.downloadWifiOnly) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveDownloadWifiOnly(!Settings.downloadWifiOnly)
 						app.epyc.jelly.data.Downloads.applyNetworkSetting()
 					}
 				}
 				item {
-					SettingRow("Téléchargements intelligents", "Un épisode vu est retiré de l'appareil et le suivant est téléchargé", if (Settings.smartDownloads) "Oui" else "Non") {
+					SettingRow(str(R.string.smart_downloads), str(R.string.a_watched_episode_is_removed_from_the_device), if (Settings.smartDownloads) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveSmartDownloads(!Settings.smartDownloads)
 					}
 				}
-				item { SectionTitle("Lecture") }
+				item { SectionTitle(str(R.string.play_2)) }
 				item {
-					SettingRow("Qualité maximale", "Au-delà, le serveur convertit la vidéo", labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps)) {
-						picker = Picker("Qualité maximale", Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps))
+					SettingRow(str(R.string.maximum_quality), str(R.string.above_it_the_server_converts_the_video), labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps)) {
+						picker = Picker(str(R.string.maximum_quality), Settings.bitrateChoices.map { it.label to { Settings.saveMaxBitrate(it.value) } }, labelOf(Settings.bitrateChoices, Settings.maxBitrateKbps))
 					}
 				}
 				item {
-					SettingRow("Langue audio préférée", null, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage)) {
-						picker = Picker("Langue audio préférée", Settings.audioChoices.map { it.label to { Settings.saveAudioLanguage(it.value) } }, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage))
+					SettingRow(str(R.string.preferred_audio_language), null, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage)) {
+						picker = Picker(str(R.string.preferred_audio_language), Settings.audioChoices.map { it.label to { Settings.saveAudioLanguage(it.value) } }, Settings.languageLabel(Settings.audioChoices, Settings.audioLanguage))
 					}
 				}
 				item {
-					SettingRow("Épisode suivant automatique", null, if (Settings.autoPlayNext) "Oui" else "Non") {
+					SettingRow(str(R.string.play_the_next_episode_automatically), null, if (Settings.autoPlayNext) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveAutoPlayNext(!Settings.autoPlayNext)
 					}
 				}
 				item {
-					SettingRow("Passer les intros automatiquement", "Quand le serveur les a repérées", if (Settings.autoSkipIntro) "Oui" else "Non") {
+					SettingRow(str(R.string.skip_intros_automatically), str(R.string.when_the_server_has_found_them), if (Settings.autoSkipIntro) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveAutoSkipIntro(!Settings.autoSkipIntro)
 					}
 				}
 
 				item {
-					SettingRow("Adapter la fréquence de l'écran", "Supprime les saccades des films en 24 images/s (bref écran noir au lancement)", if (Settings.matchFrameRate) "Oui" else "Non") {
+					SettingRow(str(R.string.match_the_screen_s_refresh_rate), str(R.string.removes_the_judder_of_24_fps_films_brief_bla), if (Settings.matchFrameRate) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveMatchFrameRate(!Settings.matchFrameRate)
 					}
 				}
 
 				if (!onTv) item {
-					SettingRow("Format de l'image", "Se change aussi pendant la lecture", labelOf(Settings.videoScaleChoices, Settings.videoScale)) {
-						picker = Picker("Format de l'image", Settings.videoScaleChoices.map { it.label to { Settings.saveVideoScale(it.value) } }, labelOf(Settings.videoScaleChoices, Settings.videoScale))
+					SettingRow(str(R.string.picture_format), str(R.string.can_also_be_changed_during_playback), labelOf(Settings.videoScaleChoices, Settings.videoScale)) {
+						picker = Picker(str(R.string.picture_format), Settings.videoScaleChoices.map { it.label to { Settings.saveVideoScale(it.value) } }, labelOf(Settings.videoScaleChoices, Settings.videoScale))
 					}
 				}
 
 				item {
-					SettingRow("Mémoriser les choix du lecteur", "La langue audio ou les sous-titres choisis pendant une lecture deviennent la préférence", if (Settings.rememberTracks) "Oui" else "Non") {
+					SettingRow(str(R.string.remember_the_player_s_choices), str(R.string.the_audio_language_or_subtitles_chosen_durin), if (Settings.rememberTracks) str(R.string.yes) else str(R.string.no)) {
 						Settings.saveRememberTracks(!Settings.rememberTracks)
 					}
 				}
 
-				item { SectionTitle("Sous-titres") }
+				item { SectionTitle(str(R.string.subtitles)) }
 				item {
-					SettingRow("Sous-titres préférés", null, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage)) {
-						picker = Picker("Sous-titres préférés", Settings.subtitleChoices.map { it.label to { Settings.saveSubtitleLanguage(it.value) } }, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage))
+					SettingRow(str(R.string.preferred_subtitles), null, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage)) {
+						picker = Picker(str(R.string.preferred_subtitles), Settings.subtitleChoices.map { it.label to { Settings.saveSubtitleLanguage(it.value) } }, Settings.languageLabel(Settings.subtitleChoices, Settings.subtitleLanguage))
 					}
 				}
 				item {
-					SettingRow("Taille", "Ne s'applique pas aux sous-titres stylisés (ASS)", labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize)) {
-						picker = Picker("Taille des sous-titres", Settings.subtitleSizeChoices.map { it.label to { Settings.saveSubtitleSize(it.value) } }, labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize))
-					}
-				}
-
-				item {
-					SettingRow("Fond", "Un fond rend le texte plus lisible ; il remplace alors les styles ASS", labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground)) {
-						picker = Picker("Fond des sous-titres", Settings.subtitleBackgroundChoices.map { it.label to { Settings.saveSubtitleBackground(it.value) } }, labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground))
+					SettingRow(str(R.string.size), str(R.string.does_not_apply_to_styled_subtitles_ass), labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize)) {
+						picker = Picker(str(R.string.subtitle_size), Settings.subtitleSizeChoices.map { it.label to { Settings.saveSubtitleSize(it.value) } }, labelOf(Settings.subtitleSizeChoices, Settings.subtitleSize))
 					}
 				}
 
-				item { SectionTitle("Interface") }
 				item {
-					SettingRow("Ambiance derrière les titres", "Extrait vidéo ou musique de thème après quelques secondes", labelOf(Settings.ambientChoices, Settings.ambient)) {
-						picker = Picker("Ambiance derrière les titres", Settings.ambientChoices.map { it.label to { Settings.saveAmbient(it.value) } }, labelOf(Settings.ambientChoices, Settings.ambient))
+					SettingRow(str(R.string.background), str(R.string.a_background_makes_the_text_easier_to_read_i), labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground)) {
+						picker = Picker(str(R.string.subtitle_background), Settings.subtitleBackgroundChoices.map { it.label to { Settings.saveSubtitleBackground(it.value) } }, labelOf(Settings.subtitleBackgroundChoices, Settings.subtitleBackground))
+					}
+				}
+
+				item { SectionTitle(str(R.string.interface_text)) }
+				item {
+					SettingRow(str(R.string.ambience_behind_titles), str(R.string.video_clip_or_theme_music_after_a_few_second), labelOf(Settings.ambientChoices, Settings.ambient)) {
+						picker = Picker(str(R.string.ambience_behind_titles), Settings.ambientChoices.map { it.label to { Settings.saveAmbient(it.value) } }, labelOf(Settings.ambientChoices, Settings.ambient))
 					}
 				}
 
 				if (Updater.enabled) {
-					item { SectionTitle("Application") }
+					item { SectionTitle(str(R.string.app)) }
 					item {
 						val status = when (val state = Updater.state) {
-							Updater.State.Checking -> "Recherche en cours…"
-							Updater.State.UpToDate -> "Tu as la dernière version"
+							Updater.State.Checking -> str(R.string.checking)
+							Updater.State.UpToDate -> str(R.string.you_have_the_latest_version)
 							is Updater.State.Available -> "Version ${state.release.version} disponible"
-							is Updater.State.Downloading -> "Téléchargement…"
-							else -> "Version installée : ${BuildConfig.VERSION_NAME}"
+							is Updater.State.Downloading -> str(R.string.downloading)
+							else -> str(R.string.installed_version, BuildConfig.VERSION_NAME)
 						}
-						SettingRow("Mise à jour", status, "Rechercher") {
+						SettingRow(str(R.string.update), status, str(R.string.check)) {
 							scope.launch { Updater.check(manual = true) }
 						}
 					}
@@ -455,8 +457,8 @@ fun ProfileScreen() {
 	if (showAccounts) {
 		val active = Jelly.current
 		OptionsDialog(
-			title = "Comptes",
-			subtitle = "Chaque compte garde sa connexion sur cet appareil",
+			title = str(R.string.accounts),
+			subtitle = str(R.string.each_account_stays_signed_in_on_this_device),
 			options = Jelly.accounts.map { account ->
 				Option(account.userName, Icons.Rounded.Person, selected = account == active, detail = account.serverName.ifBlank { account.serverUrl }) {
 					showAccounts = false
@@ -465,7 +467,7 @@ fun ProfileScreen() {
 						Jelly.switchTo(account)
 					}
 				}
-			} + Option("Ajouter un compte", Icons.Rounded.Add, detail = "Un autre utilisateur ou un autre serveur") {
+			} + Option(str(R.string.add_an_account), Icons.Rounded.Add, detail = str(R.string.another_user_or_another_server)) {
 				showAccounts = false
 				Jelly.addingAccount = true
 			},
@@ -533,16 +535,16 @@ fun UpdatePrompt() {
 		is Updater.State.Available -> if (!Updater.postponed) {
 			val megabytes = state.release.sizeBytes / 1_000_000
 			OptionsDialog(
-				title = "Mise à jour disponible",
-				subtitle = "Version ${state.release.version} · tu as la ${BuildConfig.VERSION_NAME}",
+				title = str(R.string.update_available),
+				subtitle = str(R.string.version_available, state.release.version, BuildConfig.VERSION_NAME),
 				options = listOf(
-					Option("Installer maintenant", Icons.Rounded.Download, detail = if (megabytes > 0) "$megabytes Mo à télécharger" else null) {
+					Option(str(R.string.install_now), Icons.Rounded.Download, detail = if (megabytes > 0) str(R.string.megabytes_to_download, megabytes) else null) {
 						scope.launch {
 							Updater.install(context, state.release)
 							Updater.postpone()
 						}
 					},
-					Option("Plus tard", Icons.Rounded.Schedule) { Updater.postpone() },
+					Option(str(R.string.later), Icons.Rounded.Schedule) { Updater.postpone() },
 				),
 				onDismiss = { Updater.postpone() },
 			)
@@ -550,14 +552,14 @@ fun UpdatePrompt() {
 
 		is Updater.State.Downloading -> Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.TopCenter) {
 			Row(Modifier.padding(top = 20.dp).glassPanel().background(Abyss.Scrim).padding(horizontal = 20.dp, vertical = 12.dp)) {
-				T("Téléchargement de la mise à jour… ${(state.progress * 100).toInt()} %", style = Type.BodyStrong)
+				T(str(R.string.downloading_update, (state.progress * 100).toInt()), style = Type.BodyStrong)
 			}
 		}
 
 		is Updater.State.Failed -> OptionsDialog(
-			title = "Mise à jour",
+			title = str(R.string.update),
 			subtitle = null,
-			options = listOf(Option(state.message) { Updater.acknowledge() }, Option("Fermer") { Updater.acknowledge() }),
+			options = listOf(Option(state.message) { Updater.acknowledge() }, Option(str(R.string.close)) { Updater.acknowledge() }),
 			onDismiss = { Updater.acknowledge() },
 		)
 
@@ -579,21 +581,21 @@ fun SyncPlayPanel() {
 
 	val options = if (group != null) {
 		listOf(
-			Option("Quitter le groupe", Icons.Rounded.Close) {
+			Option(str(R.string.leave_the_group), Icons.Rounded.Close) {
 				scope.launch {
 					app.epyc.jelly.data.SyncPlay.leave()
 					nav.syncPanel = false
 				}
 			},
-			Option("Inviter un appareil", Icons.Rounded.PersonAdd, detail = "Une invitation s'affiche sur l'appareil choisi") { inviting = true },
-			Option("Fermer", detail = "Lance un titre : il démarrera chez tous les membres") { nav.syncPanel = false },
+			Option(str(R.string.invite_a_device), Icons.Rounded.PersonAdd, detail = str(R.string.an_invitation_appears_on_the_chosen_device)) { inviting = true },
+			Option(str(R.string.close), detail = str(R.string.start_a_title_it_will_begin_for_every_member)) { nav.syncPanel = false },
 		)
 	} else buildList {
-		add(Option("Créer un groupe", Icons.Rounded.Add, detail = "Les autres le rejoignent depuis leur appareil") {
+		add(Option(str(R.string.create_a_group), Icons.Rounded.Add, detail = str(R.string.the_others_join_it_from_their_device)) {
 			scope.launch {
-				val name = "Salon de ${Jelly.session.value?.userName.orEmpty()}".trim()
+				val name = str(R.string.room_of, Jelly.session.value?.userName.orEmpty()).trim()
 				runCatching { app.epyc.jelly.data.SyncPlay.create(name) }
-					.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de créer le groupe" }
+					.onFailure { app.epyc.jelly.data.SyncPlay.notice = str(R.string.could_not_create_the_group) }
 				nav.syncPanel = false
 			}
 		})
@@ -601,7 +603,7 @@ fun SyncPlayPanel() {
 			add(Option(existing.groupName, Icons.Rounded.Groups, detail = existing.participants.joinToString(", ")) {
 				scope.launch {
 					runCatching { app.epyc.jelly.data.SyncPlay.join(existing.groupId) }
-						.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de rejoindre le groupe" }
+						.onFailure { app.epyc.jelly.data.SyncPlay.notice = str(R.string.could_not_join_the_group) }
 					nav.syncPanel = false
 				}
 			})
@@ -613,11 +615,11 @@ fun SyncPlayPanel() {
 		androidx.compose.runtime.LaunchedEffect(Unit) { devices = app.epyc.jelly.data.SyncPlay.invitable() }
 		val list = devices
 		OptionsDialog(
-			title = "Inviter",
+			title = str(R.string.invite),
 			subtitle = when {
-				list == null -> "Recherche des appareils connectés…"
-				list.isEmpty() -> "Aucun autre appareil connecté pour l'instant"
-				else -> "L'invitation s'affiche sur l'appareil ; avec EPYC Jelly il suffit de l'accepter"
+				list == null -> str(R.string.looking_for_connected_devices)
+				list.isEmpty() -> str(R.string.no_other_device_connected_right_now)
+				else -> str(R.string.the_invitation_appears_on_the_device_with_ep)
 			},
 			options = list.orEmpty().map { device ->
 				Option(
@@ -629,15 +631,15 @@ fun SyncPlayPanel() {
 					inviting = false
 					nav.syncPanel = false
 				}
-			} + Option("Retour") { inviting = false },
+			} + Option(str(R.string.back)) { inviting = false },
 			onDismiss = { inviting = false },
 		)
 		return
 	}
 
 	OptionsDialog(
-		title = if (group != null) group.groupName else "Regarder ensemble",
-		subtitle = if (group != null) group.participants.joinToString(", ") else "Lecture synchronisée entre plusieurs appareils",
+		title = if (group != null) group.groupName else str(R.string.watch_together),
+		subtitle = if (group != null) group.participants.joinToString(", ") else str(R.string.playback_kept_in_sync_across_several_devices),
 		options = options,
 		onDismiss = { nav.syncPanel = false },
 	)
@@ -650,17 +652,17 @@ fun SyncInvite() {
 	val invite = app.epyc.jelly.data.SyncPlay.invite ?: return
 	val scope = rememberCoroutineScope()
 	OptionsDialog(
-		title = "Regarder ensemble",
-		subtitle = "Invitation au groupe « ${invite.groupName} »",
+		title = str(R.string.watch_together),
+		subtitle = str(R.string.invitation_to_group, invite.groupName),
 		options = listOf(
-			Option("Rejoindre", Icons.Rounded.Groups) {
+			Option(str(R.string.join), Icons.Rounded.Groups) {
 				app.epyc.jelly.data.SyncPlay.invite = null
 				scope.launch {
 					val joined = app.epyc.jelly.data.SyncPlay.accept(invite)
-					app.epyc.jelly.data.SyncPlay.notice = if (joined) "Tu as rejoint « ${invite.groupName} »" else "Ce groupe n'existe plus"
+					app.epyc.jelly.data.SyncPlay.notice = if (joined) str(R.string.you_joined, invite.groupName) else str(R.string.this_group_no_longer_exists)
 				}
 			},
-			Option("Plus tard", Icons.Rounded.Schedule) { app.epyc.jelly.data.SyncPlay.invite = null },
+			Option(str(R.string.later), Icons.Rounded.Schedule) { app.epyc.jelly.data.SyncPlay.invite = null },
 		),
 		onDismiss = { app.epyc.jelly.data.SyncPlay.invite = null },
 	)

@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -86,11 +87,11 @@ fun MediaStream.soundLabel(): String? {
 	val layout = when (channels) {
 		null -> null
 		1 -> "Mono"
-		2 -> "Stéréo"
+		2 -> str(R.string.stereo)
 		6 -> "5.1"
 		7 -> "6.1"
 		8 -> "7.1"
-		else -> "$channels canaux"
+		else -> str(R.string.audio_channels, channels)
 	}
 	return when {
 		spatial.contains("ATMOS") || hints.contains("ATMOS") -> "Dolby Atmos"
@@ -145,32 +146,32 @@ fun BaseItemDto.mediaBadges(): MediaBadges? {
 }
 
 private val transcodeReasons = mapOf(
-	"ContainerNotSupported" to "Format de fichier non lisible par cet appareil",
-	"VideoCodecNotSupported" to "Codec vidéo non pris en charge par cet appareil",
-	"AudioCodecNotSupported" to "Codec audio non pris en charge par cet appareil",
-	"SubtitleCodecNotSupported" to "Sous-titres à incruster dans l'image",
-	"AudioIsExternal" to "Piste audio dans un fichier séparé",
-	"SecondaryAudioNotSupported" to "Changement de piste audio non pris en charge",
-	"VideoProfileNotSupported" to "Profil vidéo non pris en charge",
-	"VideoLevelNotSupported" to "Niveau vidéo trop élevé pour cet appareil",
-	"VideoResolutionNotSupported" to "Résolution trop élevée pour cet appareil",
-	"VideoBitDepthNotSupported" to "Profondeur de couleur (10 bits) non prise en charge",
-	"VideoFramerateNotSupported" to "Fréquence d'images non prise en charge",
-	"RefFramesNotSupported" to "Trop d'images de référence pour cet appareil",
-	"AnamorphicVideoNotSupported" to "Vidéo anamorphique non prise en charge",
-	"InterlacedVideoNotSupported" to "Vidéo entrelacée non prise en charge",
-	"AudioChannelsNotSupported" to "Nombre de canaux audio non pris en charge",
-	"AudioProfileNotSupported" to "Profil audio non pris en charge",
-	"AudioSampleRateNotSupported" to "Fréquence d'échantillonnage audio non prise en charge",
-	"AudioBitDepthNotSupported" to "Profondeur audio non prise en charge",
-	"ContainerBitrateExceedsLimit" to "Débit du fichier supérieur à la qualité maximale réglée",
-	"VideoBitrateNotSupported" to "Débit vidéo supérieur à la limite",
-	"AudioBitrateNotSupported" to "Débit audio supérieur à la limite",
-	"UnknownVideoStreamInfo" to "Informations vidéo manquantes sur le serveur",
-	"UnknownAudioStreamInfo" to "Informations audio manquantes sur le serveur",
-	"DirectPlayError" to "Échec d'une lecture directe précédente",
-	"VideoRangeTypeNotSupported" to "Type de HDR non pris en charge par cet appareil",
-	"VideoCodecTagNotSupported" to "Variante du codec vidéo non prise en charge",
+	"ContainerNotSupported" to str(R.string.file_format_this_device_cannot_read),
+	"VideoCodecNotSupported" to str(R.string.video_codec_not_supported_by_this_device),
+	"AudioCodecNotSupported" to str(R.string.audio_codec_not_supported_by_this_device),
+	"SubtitleCodecNotSupported" to str(R.string.subtitles_have_to_be_burnt_into_the_picture),
+	"AudioIsExternal" to str(R.string.audio_track_in_a_separate_file),
+	"SecondaryAudioNotSupported" to str(R.string.switching_audio_track_is_not_supported),
+	"VideoProfileNotSupported" to str(R.string.video_profile_not_supported),
+	"VideoLevelNotSupported" to str(R.string.video_level_too_high_for_this_device),
+	"VideoResolutionNotSupported" to str(R.string.resolution_too_high_for_this_device),
+	"VideoBitDepthNotSupported" to str(R.string.colour_depth_10_bit_not_supported),
+	"VideoFramerateNotSupported" to str(R.string.frame_rate_not_supported),
+	"RefFramesNotSupported" to str(R.string.too_many_reference_frames_for_this_device),
+	"AnamorphicVideoNotSupported" to str(R.string.anamorphic_video_not_supported),
+	"InterlacedVideoNotSupported" to str(R.string.interlaced_video_not_supported),
+	"AudioChannelsNotSupported" to str(R.string.number_of_audio_channels_not_supported),
+	"AudioProfileNotSupported" to str(R.string.audio_profile_not_supported),
+	"AudioSampleRateNotSupported" to str(R.string.audio_sample_rate_not_supported),
+	"AudioBitDepthNotSupported" to str(R.string.audio_bit_depth_not_supported),
+	"ContainerBitrateExceedsLimit" to str(R.string.the_file_s_bitrate_is_above_the_maximum_qual),
+	"VideoBitrateNotSupported" to str(R.string.video_bitrate_above_the_limit),
+	"AudioBitrateNotSupported" to str(R.string.audio_bitrate_above_the_limit),
+	"UnknownVideoStreamInfo" to str(R.string.video_information_missing_on_the_server),
+	"UnknownAudioStreamInfo" to str(R.string.audio_information_missing_on_the_server),
+	"DirectPlayError" to str(R.string.an_earlier_direct_playback_failed),
+	"VideoRangeTypeNotSupported" to str(R.string.hdr_type_not_supported_by_this_device),
+	"VideoCodecTagNotSupported" to str(R.string.video_codec_variant_not_supported),
 )
 
 /** Plain words for a reason code of the server, the code itself when it is not a known one. */
@@ -216,24 +217,24 @@ fun languageCode(code: String?): String? {
 /** Name of a language in French ("Anglais"), null when the code means nothing. */
 fun languageName(code: String?): String? {
 	val two = languageCode(code) ?: return null
-	val name = java.util.Locale(two).getDisplayLanguage(java.util.Locale.FRENCH)
+	val name = java.util.Locale(two).getDisplayLanguage(java.util.Locale.getDefault())
 	return name.takeIf { it.isNotBlank() && it != two }?.replaceFirstChar { it.uppercase() }
 }
 
 /** What to call a track in a list: its language in French, or whatever the file says when it has none. */
 fun MediaStream.trackTitle(): String =
-	languageName(language) ?: title?.takeIf { it.isNotBlank() } ?: displayTitle ?: "Piste $index"
+	languageName(language) ?: title?.takeIf { it.isNotBlank() } ?: displayTitle ?: str(R.string.track_number, index)
 
 /** The small print under the name of a track: what sets it apart from the others in the same language. */
 fun MediaStream.trackDetail(): String {
 	val format = when (type) {
 		MediaStreamType.SUBTITLE -> when (codec?.lowercase()) {
 			"subrip", "srt" -> "SRT"
-			"ass", "ssa" -> "ASS (stylisés)"
-			"pgssub", "hdmv_pgs_subtitle" -> "PGS (image)"
-			"dvdsub", "dvd_subtitle" -> "DVD (image)"
+			"ass", "ssa" -> str(R.string.ass_styled)
+			"pgssub", "hdmv_pgs_subtitle" -> str(R.string.subtitle_pgs)
+			"dvdsub", "dvd_subtitle" -> str(R.string.subtitle_dvd)
 			"webvtt", "vtt" -> "VTT"
-			"mov_text" -> "Texte"
+			"mov_text" -> str(R.string.text)
 			null -> null
 			else -> codec!!.uppercase()
 		}
@@ -247,11 +248,11 @@ fun MediaStream.trackDetail(): String {
 			!it.equals(language, true) && !it.equals(languageName(language), true) && !it.equals(english, true)
 	}
 	return listOfNotNull(
-		if (isForced) "Forcés" else null,
-		if (isHearingImpaired) "Malentendants" else null,
+		if (isForced) str(R.string.forced) else null,
+		if (isHearingImpaired) str(R.string.hearing_impaired) else null,
 		named,
 		format,
-		if (isExternal) "fichier séparé" else null,
-		if (isDefault) "par défaut" else null,
+		if (isExternal) str(R.string.separate_file) else null,
+		if (isDefault) str(R.string.default_text) else null,
 	).joinToString(" · ")
 }

@@ -1,5 +1,6 @@
 package app.epyc.jelly.data
 
+import app.epyc.jelly.R
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.extensions.genresApi
@@ -92,18 +93,18 @@ object Repo {
 	data class Page(val items: List<BaseItemDto>, val total: Int)
 
 	enum class LibrarySort(val label: String, val by: ItemSortBy, val order: SortOrder) {
-		NAME("Nom", ItemSortBy.SORT_NAME, SortOrder.ASCENDING),
-		ADDED("Ajout récent", ItemSortBy.DATE_CREATED, SortOrder.DESCENDING),
-		RELEASE("Date de sortie", ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING),
-		RATING("Meilleures notes", ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING),
-		PLAYED("Vus récemment", ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING),
-		RANDOM("Au hasard", ItemSortBy.RANDOM, SortOrder.ASCENDING),
+		NAME(str(R.string.name), ItemSortBy.SORT_NAME, SortOrder.ASCENDING),
+		ADDED(str(R.string.recently_added), ItemSortBy.DATE_CREATED, SortOrder.DESCENDING),
+		RELEASE(str(R.string.release_date), ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING),
+		RATING(str(R.string.top_rated), ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING),
+		PLAYED(str(R.string.recently_watched), ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING),
+		RANDOM(str(R.string.random), ItemSortBy.RANDOM, SortOrder.ASCENDING),
 	}
 
 	enum class LibraryFilter(val label: String) {
-		ALL("Tout"),
-		UNPLAYED("Non vus"),
-		FAVORITES("Favoris"),
+		ALL(str(R.string.all)),
+		UNPLAYED(str(R.string.unwatched)),
+		FAVORITES(str(R.string.favourites)),
 	}
 
 	suspend fun genres(view: BaseItemDto): List<String> = runCatching {

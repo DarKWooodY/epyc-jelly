@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -131,7 +133,7 @@ fun DetailsScreen(id: UUID) {
 			}
 			launch { similar = Repo.similar(id) }
 			launch { trailer = Repo.localTrailers(id).firstOrNull() }
-		}.onFailure { error = it.message ?: "Chargement impossible" }
+		}.onFailure { error = it.message ?: str(R.string.could_not_load) }
 	}
 
 	val current = item
@@ -215,7 +217,7 @@ fun DetailsScreen(id: UUID) {
 						if (playTarget != null) {
 							val code = if (current.type == BaseItemKind.SERIES) playTarget.episodeCode() else null
 							PillButton(
-								text = listOfNotNull(if (resumable) "Reprendre" else "Lecture", code).joinToString(" "),
+								text = listOfNotNull(if (resumable) str(R.string.resume) else str(R.string.play_2), code).joinToString(" "),
 								icon = Icons.Rounded.PlayArrow,
 								focusKey = "play",
 								autoFocus = true,
@@ -223,7 +225,7 @@ fun DetailsScreen(id: UUID) {
 								onClick = { nav.play(playTarget) },
 							)
 							if (resumable) PillButton(
-								text = "Depuis le début",
+								text = str(R.string.from_the_beginning),
 								icon = Icons.Rounded.Replay,
 								focusKey = "restart",
 								onClick = { nav.play(playTarget, fromStart = true) },
@@ -233,7 +235,7 @@ fun DetailsScreen(id: UUID) {
 							PillButton("Bande-annonce", icon = Icons.Rounded.Movie, focusKey = "trailer", onClick = { nav.play(it, fromStart = true) })
 						}
 						PillButton(
-							text = if (played) "Vu" else "Marquer vu",
+							text = if (played) "Vu" else str(R.string.mark_watched),
 							icon = Icons.Rounded.Check,
 							focusKey = "played",
 							prominent = played,
@@ -302,7 +304,7 @@ fun DetailsScreen(id: UUID) {
 			val people = current.people.orEmpty().filter { it.name != null }.take(20)
 			if (people.isNotEmpty()) {
 				item(key = "cast") {
-					SectionRow("Distribution", people, Modifier.padding(top = 22.dp)) { _, person ->
+					SectionRow(str(R.string.cast), people, Modifier.padding(top = 22.dp)) { _, person ->
 						PersonCard(person) { nav.push(Screen.Grid(GridSource.Person(person.id, person.name.orEmpty()))) }
 					}
 				}
@@ -310,7 +312,7 @@ fun DetailsScreen(id: UUID) {
 
 			if (similar.isNotEmpty()) {
 				item(key = "similar") {
-					SectionRow("Dans le même esprit", similar, Modifier.padding(top = 18.dp), key = { it.id }) { _, other ->
+					SectionRow(str(R.string.more_like_this), similar, Modifier.padding(top = 18.dp), key = { it.id }) { _, other ->
 						PosterCard(other, focusKey = "sim-${other.id}", onClick = { nav.open(other) })
 					}
 				}
@@ -436,7 +438,7 @@ private fun TechnicalDialog(item: BaseItemDto, onDismiss: () -> Unit) {
 		if (video != null) add(
 			Option(
 				label = listOfNotNull(video.resolutionLabel(), video.dynamicRangeLabel() ?: "SDR", video.codecLabel()).joinToString(" · "),
-				detail = "Image",
+				detail = str(R.string.picture),
 				onClick = onDismiss,
 			)
 		)
@@ -444,7 +446,7 @@ private fun TechnicalDialog(item: BaseItemDto, onDismiss: () -> Unit) {
 			add(
 				Option(
 					label = listOfNotNull(languageFlag(stream.language), stream.codecLabel(), stream.soundLabel()).joinToString("  "),
-					detail = if (stream.isDefault) "Audio · par défaut" else "Audio",
+					detail = if (stream.isDefault) str(R.string.audio_default) else str(R.string.audio),
 					onClick = onDismiss,
 				)
 			)
@@ -453,11 +455,11 @@ private fun TechnicalDialog(item: BaseItemDto, onDismiss: () -> Unit) {
 			add(
 				Option(
 					label = listOfNotNull(languageFlag(stream.language), stream.title ?: stream.codec?.uppercase()).joinToString("  "),
-					detail = listOfNotNull("Sous-titres", "forcés".takeIf { stream.isForced }, "externes".takeIf { stream.isExternal }).joinToString(" · "),
+					detail = listOfNotNull(str(R.string.subtitles), str(R.string.forced_2).takeIf { stream.isForced }, "externes".takeIf { stream.isExternal }).joinToString(" · "),
 					onClick = onDismiss,
 				)
 			)
 		}
 	}
-	OptionsDialog(title = "Détails du fichier", subtitle = item.name, options = lines, onDismiss = onDismiss)
+	OptionsDialog(title = str(R.string.file_details), subtitle = item.name, options = lines, onDismiss = onDismiss)
 }

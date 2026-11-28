@@ -1,5 +1,7 @@
 package app.epyc.jelly.ui.screens
 
+import app.epyc.jelly.R
+import app.epyc.jelly.data.str
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -126,7 +128,7 @@ object HomeStore {
 			// Mirror what the viewer is watching on the home screen of the TV
 			app.epyc.jelly.data.TvHome.publish(Jelly.appContext, continueWatching, nextUp, views.flatMap { latest[it.id].orEmpty() })
 		} catch (err: Exception) {
-			if (!loaded) error = err.message ?: "Serveur injoignable"
+			if (!loaded) error = err.message ?: str(R.string.server_unreachable)
 		}
 		loaded = true
 	}
@@ -167,12 +169,12 @@ fun HomeScreen() {
 				SkeletonRow(Modifier.padding(top = 12.dp))
 			} else if (HomeStore.error != null) {
 				Column(Modifier.padding(Edge), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-					T("Impossible de charger l'accueil", style = Type.Title)
+					T(str(R.string.could_not_load_the_home_screen), style = Type.Title)
 					T(HomeStore.error.orEmpty(), color = Abyss.TextDim)
 					Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						PillButton("Réessayer", onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
+						PillButton(str(R.string.try_again), onClick = { scope.launch { HomeStore.refresh() } }, autoFocus = true)
 						// Without a connection, what was downloaded is still there to watch
-						PillButton("Mes téléchargements", icon = Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) })
+						PillButton(str(R.string.my_downloads), icon = Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) })
 					}
 				}
 			} else {
@@ -180,7 +182,7 @@ fun HomeScreen() {
 				// right under the hero, like a carousel of shelves.
 				val rows = buildList<@Composable (Int) -> Unit> {
 					if (HomeStore.continueWatching.isNotEmpty()) add { rowIndex ->
-						SectionRow("Continuer à regarder", HomeStore.continueWatching, key = { "cw-${it.id}" }) { index, item ->
+						SectionRow(str(R.string.continue_watching), HomeStore.continueWatching, key = { "cw-${it.id}" }) { index, item ->
 							LandscapeCard(
 								item = item,
 								focusKey = "cw-${item.id}",
@@ -194,7 +196,7 @@ fun HomeScreen() {
 						}
 					}
 					if (HomeStore.nextUp.isNotEmpty()) add { rowIndex ->
-						SectionRow("À suivre", HomeStore.nextUp, key = { "nu-${it.id}" }) { index, item ->
+						SectionRow(str(R.string.next_up), HomeStore.nextUp, key = { "nu-${it.id}" }) { index, item ->
 							LandscapeCard(
 								item = item,
 								focusKey = "nu-${item.id}",
@@ -210,7 +212,7 @@ fun HomeScreen() {
 					HomeStore.views.forEach { view ->
 						val items = HomeStore.latest[view.id].orEmpty()
 						if (items.isNotEmpty()) add { rowIndex ->
-							SectionRow("Ajouts récents · ${view.name.orEmpty()}", items, key = { "l-${view.id}-${it.id}" }) { index, item ->
+							SectionRow(str(R.string.recently_added_in, view.name.orEmpty()), items, key = { "l-${view.id}-${it.id}" }) { index, item ->
 								PosterCard(
 									item = item,
 									focusKey = "l-${view.id}-${item.id}",
@@ -228,7 +230,7 @@ fun HomeScreen() {
 
 				if (rows.isEmpty()) {
 					T(
-						"Rien en cours pour le moment. Tes bibliothèques sont dans la barre du haut.",
+						str(R.string.nothing_in_progress_right_now_your_libraries),
 						color = Abyss.TextDim,
 						modifier = Modifier.padding(start = Edge, top = 24.dp),
 					)
@@ -262,7 +264,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			modifier = tabsModifier,
 		) {
 			item {
-				PillButton("Accueil", onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null)
+				PillButton(str(R.string.home), onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null)
 			}
 			items(HomeStore.views, key = { it.id }) { view ->
 				PillButton(

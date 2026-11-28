@@ -119,7 +119,7 @@ object LiveTv {
 }
 
 private val hourFormat = DateTimeFormatter.ofPattern("HH:mm")
-private val dayFormat = DateTimeFormatter.ofPattern("EEE d MMM", Locale.FRENCH)
+private val dayFormat get() = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
 
 fun LocalDateTime.clock(): String = format(hourFormat)
 
