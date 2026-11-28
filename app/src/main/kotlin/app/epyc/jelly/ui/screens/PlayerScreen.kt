@@ -289,7 +289,11 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						interaction++
 					},
 					onTap = {
-						overlayVisible = !overlayVisible
+						// With a panel open, a tap on the picture puts it away and returns to the film
+						if (panel != Panel.None) {
+							panel = Panel.None
+							overlayVisible = false
+						} else overlayVisible = !overlayVisible
 						interaction++
 					},
 				)
@@ -539,7 +543,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 			modifier = Modifier.align(Alignment.CenterEnd)
 				// The arrows stay inside the open panel instead of sliding to the buttons behind it
 				.focusProperties { onExit = { cancelFocusChange() } }
-				.focusGroup(),
+				.focusGroup()
+				// A tap on the panel, between two rows, must not count as a tap on the picture behind
+				.pointerInput(Unit) { detectTapGestures { } },
 		) {
 			val audio = panel == Panel.Audio
 			if (panel == Panel.Info) PlaybackInfoPanel(controller)

@@ -10,7 +10,6 @@ import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import app.epyc.jelly.playback.profile.createEpycDeviceProfile
 import com.google.android.gms.cast.CastMediaControlIntent
-import com.google.android.gms.cast.HlsSegmentFormat
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -201,7 +200,8 @@ object Cast {
 			runCatching {
 				val full = Repo.item(item.id)
 				nowPlaying = full
-				val bitrate = minOf(Settings.maxBitrateKbps, 20_000) * 1000
+				// A bitrate every Cast device decodes comfortably, whatever the TV
+				val bitrate = minOf(Settings.maxBitrateKbps, 8_000) * 1000
 				suspend fun ask(audio: Int?, subtitle: Int?) = api.mediaInfoApi.getPostedPlaybackInfo(
 					itemId = full.id,
 					data = PlaybackInfoDto(
@@ -229,6 +229,8 @@ object Cast {
 				var path = media.transcodingUrl ?: error("Le serveur ne propose aucun flux à diffuser")
 				// What every Cast device plays; subtitles are drawn into the picture by the server
 				path = path.setQuery("VideoCodec", "h264").setQuery("AudioCodec", "aac").setQuery("TranscodingMaxAudioChannels", "2")
+					// Plain stereo AAC: multichannel AAC is not played by every Cast device
+					.setQuery("MaxAudioChannels", "2").setQuery("AudioChannels", "2").setQuery("AudioBitrate", "192000").setQuery("aac-audiochannels", "2")
 					.setQuery("SegmentContainer", "ts").setQuery("BreakOnNonKeyFrames", "false")
 				// The TV fetches the stream by itself: the address must carry the access key
 				if (!Regex("[?&](api_key|ApiKey)=", RegexOption.IGNORE_CASE).containsMatchIn(path)) {
@@ -237,6 +239,7 @@ object Cast {
 				if (subtitle != null) path = path.setQuery("SubtitleMethod", "Encode")
 				val url = api.createUrl(path, ignorePathParameters = true)
 				android.util.Log.i("EpycJelly", "casting " + url.replace(Regex("(api_key|ApiKey)=[^&]*", RegexOption.IGNORE_CASE), "$1=…"))
+				if (forced) probe(url)
 
 				val startMs = if (fromStart) 0L else (full.userData?.playbackPositionTicks ?: 0L).ticksToMs
 				val duration = (full.runTimeTicks ?: 0L).ticksToMs
@@ -248,8 +251,6 @@ object Cast {
 				val mediaInfo = MediaInfo.Builder(url)
 					.setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
 					.setContentType("application/x-mpegURL")
-					.setHlsSegmentFormat(HlsSegmentFormat.TS)
-					.setHlsVideoSegmentFormat(com.google.android.gms.cast.HlsVideoSegmentFormat.MPEG2_TS)
 					.setMetadata(metadata)
 					.setStreamDuration(duration)
 					.build()
@@ -284,6 +285,52 @@ object Cast {
 			}
 			loading = false
 		}
+	}
+
+	/**
+	 * Test tool: fetches the stream the way a Cast device does (no sign-in header, from a web page
+	 * of Google) and logs what the server answers at each step: playlist, variant, first segment.
+	 */
+	private suspend fun probe(url: String) = kotlinx.coroutines.withContext(Dispatchers.IO) {
+		fun mask(text: String) = text.replace(Regex("(api_key|ApiKey)=[^&\\s]*", RegexOption.IGNORE_CASE), "$1=…")
+		fun fetch(step: String, address: String): String? = runCatching {
+			val connection = java.net.URL(address).openConnection() as java.net.HttpURLConnection
+			connection.setRequestProperty("Origin", "https://www.gstatic.com")
+			connection.connectTimeout = 15_000
+			connection.readTimeout = 60_000
+			val code = connection.responseCode
+			val bytes = (if (code in 200..299) connection.inputStream else connection.errorStream)?.use { it.readNBytesCompat(200_000) } ?: ByteArray(0)
+			android.util.Log.i(
+				"EpycCast",
+				"$step -> HTTP $code, type=${connection.contentType}, cors=${connection.getHeaderField("Access-Control-Allow-Origin")}, ${bytes.size} bytes  ${mask(address).take(160)}",
+			)
+			connection.disconnect()
+			if (code in 200..299) String(bytes, Charsets.ISO_8859_1) else {
+				android.util.Log.i("EpycCast", "$step body: " + String(bytes, Charsets.UTF_8).take(300))
+				null
+			}
+		}.onFailure { android.util.Log.w("EpycCast", "$step failed: $it") }.getOrNull()
+
+		fun resolve(base: String, line: String) = java.net.URL(java.net.URL(base), line).toString()
+		val master = fetch("master", url) ?: return@withContext
+		android.util.Log.i("EpycCast", "master text: " + mask(master.lines().filter { it.isNotBlank() }.take(8).joinToString(" | ")))
+		val variantLine = master.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return@withContext
+		val variantUrl = resolve(url, variantLine.trim())
+		val variant = fetch("variant", variantUrl) ?: return@withContext
+		android.util.Log.i("EpycCast", "variant text: " + mask(variant.lines().filter { it.isNotBlank() }.take(9).joinToString(" | ")))
+		val segmentLine = variant.lines().firstOrNull { it.isNotBlank() && !it.startsWith("#") } ?: return@withContext
+		fetch("segment", resolve(variantUrl, segmentLine.trim()))
+	}
+
+	private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+		val out = java.io.ByteArrayOutputStream()
+		val buffer = ByteArray(16_384)
+		while (out.size() < limit) {
+			val read = read(buffer)
+			if (read < 0) break
+			out.write(buffer, 0, read)
+		}
+		return out.toByteArray()
 	}
 
 	private fun String.setQuery(name: String, value: String): String {

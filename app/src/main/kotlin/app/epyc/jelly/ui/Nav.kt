@@ -126,7 +126,7 @@ class Navigator {
 		// In a group the title is proposed to everyone: the server then opens it on every member
 		if (SyncPlay.active) {
 			SyncPlay.requestPlay(item.id, if (fromStart) 0L else item.userData?.playbackPositionTicks ?: 0L)
-		} else if (app.epyc.jelly.data.Cast.connected) {
+		} else if (app.epyc.jelly.data.Cast.connected || app.epyc.jelly.data.Cast.forced) {
 			// Connected to a TV: the title plays there and this device shows the remote
 			app.epyc.jelly.data.Cast.play(app.epyc.jelly.data.Jelly.appContext, item, fromStart)
 			if (current.screen != Screen.CastRemote) push(Screen.CastRemote)

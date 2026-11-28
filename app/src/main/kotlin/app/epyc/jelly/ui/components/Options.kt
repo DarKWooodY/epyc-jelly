@@ -31,6 +31,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.key.type
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -76,6 +78,8 @@ fun OptionsDialog(title: String, options: List<Option>, onDismiss: () -> Unit, s
 			modifier = Modifier
 				.fillMaxSize()
 				.background(Color.Black.copy(alpha = 0.45f * enter.value))
+				// Touch screens: a tap next to the panel puts it away
+				.pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
 				.onPreviewKeyEvent { event ->
 					val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
 					when {
@@ -96,6 +100,8 @@ fun OptionsDialog(title: String, options: List<Option>, onDismiss: () -> Unit, s
 						translationX = (1f - enter.value) * 80f
 					}
 					.clip(Abyss.PanelShape)
+					// A tap on the panel itself, between two choices, is not a tap next to it
+					.pointerInput(Unit) { detectTapGestures { } }
 					.background(Color(0xF2141820))
 					.border(1.dp, Abyss.GlassBorder, Abyss.PanelShape)
 					.padding(vertical = 18.dp),
