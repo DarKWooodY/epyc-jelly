@@ -116,7 +116,7 @@ fun LiveTvScreen() {
 	LaunchedEffect(tab, version, guideWanted, channels?.size) {
 		when (tab) {
 			TvTab.Guide -> {
-				val ids = channels.orEmpty().take(guideWanted).map { it.id }.filter { it !in guide || version > 0 }
+				val ids = channels.orEmpty().sortedByDescending { it.currentProgram != null }.take(guideWanted).map { it.id }.filter { it !in guide || version > 0 }
 				ids.chunked(GUIDE_CHUNK).forEach { chunk ->
 					runCatching { LiveTv.guide(chunk) }.onSuccess { found -> guide = guide + chunk.associateWith { found[it].orEmpty() } }
 				}
@@ -141,7 +141,6 @@ fun LiveTvScreen() {
 			runCatching { action() }
 				.onSuccess {
 					notice = done
-					guide = emptyMap()
 					version++
 				}
 				.onFailure { notice = "Le serveur a refusé : ${it.message ?: "erreur inconnue"}" }
@@ -171,6 +170,8 @@ fun LiveTvScreen() {
 			}
 
 			val list = channels
+			// In the guide the channels that have programmes come first: the others have nothing to show
+			val guided = remember(list) { list.orEmpty().sortedByDescending { it.currentProgram != null } }
 			when {
 				failed -> Empty("Impossible de joindre le serveur.")
 				list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
@@ -199,7 +200,7 @@ fun LiveTvScreen() {
 					contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp),
 					modifier = Modifier.fillMaxSize(),
 				) {
-					itemsIndexed(list, key = { _, channel -> channel.id }) { index, channel ->
+					itemsIndexed(guided, key = { _, channel -> channel.id }) { index, channel ->
 						if (index >= guideWanted - 6 && guideWanted < list.size) LaunchedEffect(guideWanted) { guideWanted += GUIDE_CHUNK }
 						GuideRow(channel, guide[channel.id], onChannel = { nav.play(channel) }, onProgram = { chosenProgram = it })
 					}
