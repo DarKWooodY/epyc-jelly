@@ -102,6 +102,18 @@ object Jelly {
 		sdk = createJellyfin {
 			this.context = appContext
 			clientInfo = ClientInfo(CLIENT_NAME, BuildConfig.VERSION_NAME)
+			val http = org.jellyfin.sdk.api.okhttp.OkHttpFactory()
+			apiClientFactory = object : org.jellyfin.sdk.api.client.ApiClientFactory {
+				override fun create(
+					baseUrl: String?,
+					accessToken: String?,
+					clientInfo: ClientInfo,
+					deviceInfo: org.jellyfin.sdk.model.DeviceInfo,
+					httpClientOptions: org.jellyfin.sdk.api.client.HttpClientOptions,
+					socketConnectionFactory: org.jellyfin.sdk.api.sockets.SocketConnectionFactory,
+				): org.jellyfin.sdk.api.client.ApiClient =
+					BackgroundApiClient(http.create(baseUrl, accessToken, clientInfo, deviceInfo, httpClientOptions, socketConnectionFactory))
+			}
 		}
 		api = sdk.createApi()
 
@@ -205,5 +217,31 @@ object Jelly {
 		prefs.edit().remove("token").remove("user_id").remove("user_name").apply()
 		api.update(accessToken = null)
 		_session.value = null
+	}
+}
+
+/**
+ * Hands every request to a background thread. Over plain HTTP (a server on the home network, without
+ * HTTPS) the answer would otherwise be read on the thread that draws the screen, which Android refuses.
+ */
+private class BackgroundApiClient(private val inner: org.jellyfin.sdk.api.client.ApiClient) : org.jellyfin.sdk.api.client.ApiClient() {
+	override val baseUrl get() = inner.baseUrl
+	override val accessToken get() = inner.accessToken
+	override val clientInfo get() = inner.clientInfo
+	override val deviceInfo get() = inner.deviceInfo
+	override val httpClientOptions get() = inner.httpClientOptions
+	override val webSocket get() = inner.webSocket
+
+	override fun update(baseUrl: String?, accessToken: String?, clientInfo: ClientInfo, deviceInfo: org.jellyfin.sdk.model.DeviceInfo) =
+		inner.update(baseUrl, accessToken, clientInfo, deviceInfo)
+
+	override suspend fun request(
+		method: org.jellyfin.sdk.api.client.HttpMethod,
+		pathTemplate: String,
+		pathParameters: Map<String, Any?>,
+		queryParameters: Map<String, Any?>,
+		requestBody: Any?,
+	): org.jellyfin.sdk.api.client.RawResponse = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+		inner.request(method, pathTemplate, pathParameters, queryParameters, requestBody)
 	}
 }
