@@ -228,6 +228,8 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	/** @param syncStartMs position imposed by a SyncPlay group; playback then waits for its signal. */
 	fun start(itemId: UUID, fromStart: Boolean, syncStartMs: Long? = null) {
 		syncMode = syncStartMs != null
+		// A film starts: the music steps aside
+		app.epyc.jelly.data.Music.pause()
 		val downloaded = if (syncStartMs == null) app.epyc.jelly.data.Downloads.playable(itemId) else null
 		if (downloaded != null) {
 			startLocal(downloaded, fromStart)

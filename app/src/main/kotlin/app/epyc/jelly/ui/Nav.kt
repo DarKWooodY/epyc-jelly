@@ -38,6 +38,8 @@ sealed interface Screen {
 	data object Activity : Screen
 	data object Downloads : Screen
 	data object CastRemote : Screen
+	data class Album(val id: UUID) : Screen
+	data object Music : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
@@ -100,11 +102,22 @@ class Navigator {
 			BaseItemKind.PHOTO_ALBUM -> push(Screen.Grid(GridSource.Children(item)))
 			BaseItemKind.COLLECTION_FOLDER,
 			BaseItemKind.USER_VIEW -> push(Screen.Grid(GridSource.Library(item)))
+			BaseItemKind.MUSIC_ALBUM -> push(Screen.Album(item.id))
+			BaseItemKind.AUDIO -> play(item)
 			else -> push(Screen.Details(item.id))
 		}
 	}
 
 	fun play(item: BaseItemDto, fromStart: Boolean = false) {
+		if (item.type == BaseItemKind.AUDIO) {
+			app.epyc.jelly.data.Music.play(app.epyc.jelly.data.Jelly.appContext, listOf(item))
+			if (current.screen != Screen.Music) push(Screen.Music)
+			return
+		}
+		if (item.type == BaseItemKind.MUSIC_ALBUM) {
+			push(Screen.Album(item.id))
+			return
+		}
 		// In a group the title is proposed to everyone: the server then opens it on every member
 		if (SyncPlay.active) {
 			SyncPlay.requestPlay(item.id, if (fromStart) 0L else item.userData?.playbackPositionTicks ?: 0L)

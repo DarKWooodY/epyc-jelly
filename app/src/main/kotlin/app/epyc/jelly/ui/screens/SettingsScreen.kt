@@ -149,6 +149,7 @@ fun ItemMenu(item: BaseItemDto) {
 /** What belongs to the session that is being left: its home screen, its group, its rows on the TV. */
 private fun leaveSession(scope: kotlinx.coroutines.CoroutineScope) {
 	HomeStore.clear()
+	app.epyc.jelly.data.Music.stop()
 	app.epyc.jelly.data.SyncPlay.reset()
 	scope.launch { app.epyc.jelly.data.TvHome.clear(Jelly.appContext) }
 }

@@ -128,6 +128,7 @@ Limites de Google : nom 30 caractères, description courte 80, description compl
 
 ## Déclarations à faire dans la Play Console
 
+- **Service au premier plan « lecture multimédia »** : il garde la musique en lecture quand l'appli passe en arrière-plan. À déclarer aussi, avec une courte vidéo.
 - **Service au premier plan « synchronisation de données »** : il sert aux téléchargements hors ligne. Google demande une courte vidéo montrant un téléchargement lancé par l'utilisateur et sa notification.
 - **Accès à l'application pour l'examen** : l'appli exige un serveur. Fournir à Google l'adresse d'un serveur de démonstration et un compte de test, sinon l'examen échoue.
 - **Android TV** : activer le format « Android TV » et fournir la bannière et des captures TV.

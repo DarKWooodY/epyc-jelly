@@ -65,6 +65,7 @@ import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.components.RoundIconButton
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import app.epyc.jelly.ui.components.SectionRow
@@ -97,7 +98,7 @@ object HomeStore {
 	var error by mutableStateOf<String?>(null)
 		private set
 
-	private val latestTypes = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS, null)
+	private val latestTypes = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS, CollectionType.MUSIC, null)
 
 	suspend fun refresh() {
 		// The live connection with the server is opened early, so a group can be used right away
@@ -294,6 +295,16 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			)
 			Spacer(Modifier.width(gap))
 		}
+		// Music is playing: one press to get back to it
+		if (app.epyc.jelly.data.Music.active) {
+			RoundIconButton(
+				icon = Icons.Rounded.MusicNote,
+				onClick = { nav.push(Screen.Music) },
+				tint = app.epyc.jelly.ui.components.JellyMark.Pink,
+				focusKey = "tab-music",
+			)
+			Spacer(Modifier.width(gap))
+		}
 		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
 		Spacer(Modifier.width(gap))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
@@ -311,7 +322,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 		Column(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Edge - 4.dp, end = Edge)) {
 				app.epyc.jelly.ui.components.JellyLogo(34.dp, animated = false)
-				if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 400) {
+				if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 400 && !app.epyc.jelly.data.Music.active) {
 					app.epyc.jelly.ui.components.JellyWordmark(Modifier.padding(start = 2.dp), fontSize = 17.sp)
 				}
 				Spacer(Modifier.weight(1f))

@@ -141,6 +141,15 @@ object Repo {
 		return Page(result.items, result.totalRecordCount)
 	}
 
+	/** Tracks of an album, in the order of the record (disc, then track number). */
+	suspend fun tracks(albumId: UUID): List<BaseItemDto> =
+		api.itemsApi.getItems(
+			parentId = albumId,
+			includeItemTypes = listOf(BaseItemKind.AUDIO),
+			sortBy = listOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER, ItemSortBy.SORT_NAME),
+			fields = fields,
+		).content.items
+
 	suspend fun children(parentId: UUID): List<BaseItemDto> =
 		api.itemsApi.getItems(
 			parentId = parentId,
@@ -192,6 +201,16 @@ object Img {
 			imageIndex = index,
 			quality = 90,
 		)
+
+	/** Square cover of an album, or of the album a track belongs to. */
+	fun cover(item: BaseItemDto, size: Int = 480): String? {
+		val own = item.imageTags?.get(ImageType.PRIMARY)
+		if (own != null) return url(item.id, ImageType.PRIMARY, own, maxHeight = size)
+		val albumId = item.albumId
+		val albumTag = item.albumPrimaryImageTag
+		if (albumId != null && albumTag != null) return url(albumId, ImageType.PRIMARY, albumTag, maxHeight = size)
+		return null
+	}
 
 	fun primary(item: BaseItemDto, maxHeight: Int = 520): String? {
 		val tag = item.imageTags?.get(ImageType.PRIMARY)

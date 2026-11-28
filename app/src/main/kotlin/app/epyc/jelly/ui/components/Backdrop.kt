@@ -190,7 +190,8 @@ fun DynamicBackdrop(
 	val mode = Settings.ambient
 	LaunchedEffect(ownerId, ambient, mode) {
 		controller.stop()
-		if (item != null && ambient && mode != AmbientMode.OFF) {
+		// No preview sound over the viewer's own music
+		if (item != null && ambient && mode != AmbientMode.OFF && !app.epyc.jelly.data.Music.playing) {
 			delay(2800)
 			controller.play(item, allowVideo = mode == AmbientMode.VIDEO)
 		}

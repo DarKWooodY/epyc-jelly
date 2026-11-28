@@ -142,6 +142,15 @@ private fun SignedIn() {
 		}
 	}
 
+	// The music notification was tapped
+	val showMusic = DeepLink.openMusic
+	LaunchedEffect(showMusic) {
+		if (showMusic) {
+			DeepLink.openMusic = false
+			if (app.epyc.jelly.data.Music.active && nav.current.screen != Screen.Music) nav.push(Screen.Music)
+		}
+	}
+
 	// A download notification was tapped
 	val showDownloads = DeepLink.openDownloads
 	LaunchedEffect(showDownloads) {
@@ -175,6 +184,8 @@ private fun SignedIn() {
 						Screen.Activity -> app.epyc.jelly.ui.screens.ActivityScreen()
 						Screen.Downloads -> app.epyc.jelly.ui.screens.DownloadsScreen()
 						Screen.CastRemote -> app.epyc.jelly.ui.screens.CastRemoteScreen()
+						is Screen.Album -> app.epyc.jelly.ui.screens.AlbumScreen(screen.id)
+						Screen.Music -> app.epyc.jelly.ui.screens.NowPlayingScreen()
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
 						is Screen.Player -> app.epyc.jelly.ui.components.CenteredFocusScroll {

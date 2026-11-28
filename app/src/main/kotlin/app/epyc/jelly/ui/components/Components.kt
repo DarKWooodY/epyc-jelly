@@ -353,11 +353,12 @@ fun PosterCard(
 			scale = 1.08f,
 			onFocused = onFocused,
 			onLongClick = menuAction(item),
-			modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f),
+			// Record covers are square, film posters are not
+			modifier = Modifier.fillMaxWidth().aspectRatio(if (item.isMusic()) 1f else 2f / 3f),
 		) { focused ->
 			interaction.value = focused
 			Box(Modifier.fillMaxSize().background(Abyss.BackgroundRaised)) {
-				NetImage(Img.poster(item), Modifier.fillMaxSize())
+				NetImage(if (item.isMusic()) Img.cover(item) else Img.poster(item), Modifier.fillMaxSize())
 				val userData = item.userData
 				when {
 					userData?.played == true -> WatchedBadge(Modifier.align(Alignment.TopEnd).padding(6.dp))
@@ -372,6 +373,10 @@ fun PosterCard(
 		CardLabels(item.displayTitle(), item.displaySubtitle(), interaction.value)
 	}
 }
+
+private fun BaseItemDto.isMusic() =
+	type == org.jellyfin.sdk.model.api.BaseItemKind.MUSIC_ALBUM || type == org.jellyfin.sdk.model.api.BaseItemKind.AUDIO ||
+		type == org.jellyfin.sdk.model.api.BaseItemKind.MUSIC_ARTIST
 
 /** Landscape card with artwork, progress and a two line caption: used for continue watching and episodes. */
 @Composable
