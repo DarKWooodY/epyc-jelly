@@ -242,6 +242,7 @@
 	<string name="no_jellyfin_server_found_at_this_address">No se encontró ningún servidor Jellyfin en esta dirección.</string>
 	<string name="sign_in_refused_check_the_username_and_the_p">Acceso denegado. Comprueba el usuario y la contraseña.</string>
 	<string name="address_of_your_jellyfin_server">Dirección de tu servidor Jellyfin</string>
+	<string name="server_address_example">https://jellyfin.ejemplo.es</string>
 	<string name="connecting">Conectando…</string>
 	<string name="continue_text">Continuar</string>
 	<string name="username">Usuario</string>

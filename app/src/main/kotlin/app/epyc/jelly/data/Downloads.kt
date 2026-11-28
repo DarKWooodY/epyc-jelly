@@ -79,6 +79,8 @@ object Downloads {
 		val estimatedBytes: Long = 0,
 		val poster: String? = null,
 		val landscape: String? = null,
+		/** The account (server and user) that downloaded it; null for downloads made before accounts were told apart. */
+		val owner: String? = null,
 	)
 
 	class Entry(val download: Download, val meta: Meta) {
@@ -116,9 +118,18 @@ object Downloads {
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 	private var ready = false
 
-	/** Every download, newest first. Observable. */
-	var entries by mutableStateOf<List<Entry>>(emptyList())
-		private set
+	/** Every download on the device, whatever the account, newest first. Observable. */
+	private var all by mutableStateOf<List<Entry>>(emptyList())
+
+	/** The signed in account, as downloads remember it. */
+	private fun account(): String? = Jelly.session.value?.let { "${it.serverUrl}|${it.userId}" }
+
+	/** The downloads of the signed in account, newest first. Another account on the device does not see them. Observable. */
+	val entries: List<Entry>
+		get() {
+			val account = account()
+			return all.filter { it.meta.owner == null || it.meta.owner == account }
+		}
 
 	/** Titles being prepared (asking the server how to fetch them), not yet in the list. */
 	var preparing by mutableStateOf(0)
@@ -188,7 +199,7 @@ object Downloads {
 		val meta = metaOf(download) ?: return
 		// An album is many files: one notification that keeps count, not one per track
 		if (done && meta.item.type == BaseItemKind.AUDIO) {
-			val ready = entries.count { it.complete && it.meta.item.type == BaseItemKind.AUDIO }
+			val ready = all.count { it.complete && it.meta.item.type == BaseItemKind.AUDIO }
 			val summary = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
 				.setSmallIcon(R.drawable.ic_download_done_notification)
 				.setContentTitle(str(R.string.music_downloaded))
@@ -223,7 +234,7 @@ object Downloads {
 	private fun progressNotification(downloads: List<Download>, notMetRequirements: Int): Notification {
 		val active = downloads.firstOrNull { it.state == Download.STATE_DOWNLOADING } ?: downloads.firstOrNull()
 		val meta = active?.let(::metaOf)
-		val waiting = entries.count { !it.complete && !it.failed && !it.paused } - 1
+		val waiting = all.count { !it.complete && !it.failed && !it.paused } - 1
 		val builder = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
 			.setSmallIcon(R.drawable.ic_download_notification)
 			.setContentIntent(openDownloads())
@@ -315,7 +326,7 @@ object Downloads {
 				}
 			}
 		}
-		entries = list.sortedByDescending { it.download.startTimeMs }
+		all = list.sortedByDescending { it.download.startTimeMs }
 	}
 
 	fun find(itemId: UUID): Entry? = entries.firstOrNull { it.id == itemId }
@@ -378,7 +389,7 @@ object Downloads {
 		).content.mediaSources.firstOrNull() ?: throw IllegalStateException(str(R.string.no_source_for_this_title))
 		val url = api.audioApi.getAudioStreamUrl(itemId = item.id, container = media.container, mediaSourceId = media.id, static = true)
 		val art = File(context.filesDir, "download-art").apply { mkdirs() }
-		val cover = fetch(Img.cover(item, 480), File(art, "${item.id}-cover.jpg"))
+		val cover = fetch(Img.cover(item, 480), File(art, "${artKey(item.id)}-cover.jpg"))
 		val meta = Meta(
 			item = item.copy(mediaSources = null, mediaStreams = null, people = null),
 			source = media,
@@ -388,8 +399,9 @@ object Downloads {
 			estimatedBytes = media.size ?: 0L,
 			poster = cover,
 			landscape = null,
+			owner = account(),
 		)
-		return DownloadRequest.Builder(item.id.toString(), Uri.parse(url))
+		return DownloadRequest.Builder(requestId(item.id), Uri.parse(url))
 			.setData(json.encodeToString(Meta.serializer(), meta).toByteArray(Charsets.UTF_8))
 			.build()
 	}
@@ -437,14 +449,14 @@ object Downloads {
 		}
 
 		val art = File(context.filesDir, "download-art").apply { mkdirs() }
-		val poster = fetch(Img.poster(item, 480), File(art, "${item.id}-poster.jpg"))
-		val landscape = fetch(Img.landscape(item, 640), File(art, "${item.id}-wide.jpg"))
+		val poster = fetch(Img.poster(item, 480), File(art, "${artKey(item.id)}-poster.jpg"))
+		val landscape = fetch(Img.landscape(item, 640), File(art, "${artKey(item.id)}-wide.jpg"))
 
 		// Text subtitles travel as small separate files; image ones stay inside an original file
 		val subtitles = media.mediaStreams.orEmpty()
 			.filter { it.type == MediaStreamType.SUBTITLE && it.deliveryMethod == SubtitleDeliveryMethod.EXTERNAL && it.deliveryUrl != null }
 			.mapNotNull { stream ->
-				val file = File(art, "${item.id}-sub-${stream.index}.${stream.codec ?: "srt"}")
+				val file = File(art, "${artKey(item.id)}-sub-${stream.index}.${stream.codec ?: "srt"}")
 				fetch(api.createUrl(stream.deliveryUrl!!, ignorePathParameters = true), file)
 					?.let { Subtitle(stream.index, stream.language, stream.displayTitle, stream.codec, it) }
 			}
@@ -459,12 +471,19 @@ object Downloads {
 			estimatedBytes = if (direct) media.size ?: 0L else estimate(item, if (original) Quality("", 20_000) else quality),
 			poster = poster,
 			landscape = landscape,
+			owner = account(),
 		)
-		return DownloadRequest.Builder(item.id.toString(), Uri.parse(url))
+		return DownloadRequest.Builder(requestId(item.id), Uri.parse(url))
 			.setMimeType(if (direct) null else MimeTypes.APPLICATION_M3U8)
 			.setData(json.encodeToString(Meta.serializer(), meta).toByteArray(Charsets.UTF_8))
 			.build()
 	}
+
+	/** Two accounts of the same server may each keep their own copy of a title. */
+	private fun requestId(itemId: UUID) = "${account().orEmpty()}/$itemId"
+
+	/** File name prefix of the artwork and subtitles of a copy, so removing one account's copy leaves the other's. */
+	private fun artKey(itemId: UUID) = "$itemId-${Integer.toHexString(account().orEmpty().hashCode())}"
 
 	/** Saves a small file (artwork, subtitles). Returns its path, or null when it could not be fetched. */
 	private fun fetch(url: String?, target: File): String? {
@@ -493,7 +512,7 @@ object Downloads {
 	fun remove(entry: Entry) {
 		DownloadService.sendRemoveDownload(context, Service::class.java, entry.download.request.id, false)
 		listOfNotNull(entry.meta.poster, entry.meta.landscape).plus(entry.meta.subtitles.map { it.file }).forEach { runCatching { File(it).delete() } }
-		positions().edit().remove(entry.id.toString()).apply()
+		positions().edit().remove(positionKey(entry.id, entry.meta.owner)).apply()
 	}
 
 	fun removeAll() = entries.forEach(::remove)
@@ -501,9 +520,14 @@ object Downloads {
 	// Where the viewer stopped in a downloaded title, kept on the device since the server may be out of reach
 	private fun positions() = context.getSharedPreferences("download_positions", Context.MODE_PRIVATE)
 
-	fun savedPosition(itemId: UUID): Long? = positions().getLong(itemId.toString(), -1L).takeIf { it >= 0 }
+	/** Positions and notes are kept per account; those saved before accounts were told apart keep the bare id. */
+	private fun positionKey(itemId: UUID, owner: String? = account()) = if (owner == null) itemId.toString() else "$owner/$itemId"
 
-	fun savePosition(itemId: UUID, positionMs: Long) = positions().edit().putLong(itemId.toString(), positionMs).apply()
+	fun savedPosition(itemId: UUID): Long? =
+		positions().getLong(positionKey(itemId), -1L).takeIf { it >= 0 }
+			?: positions().getLong(itemId.toString(), -1L).takeIf { it >= 0 }
+
+	fun savePosition(itemId: UUID, positionMs: Long) = positions().edit().putLong(positionKey(itemId), positionMs).apply()
 
 	// region What was watched from the device, to tell the server
 	//
@@ -516,19 +540,21 @@ object Downloads {
 
 	/** Notes where a downloaded title was left; [finished] when it was watched to the end. */
 	fun noteWatched(itemId: UUID, positionMs: Long, finished: Boolean) {
-		pending().edit().putString(itemId.toString(), "${if (finished) 1 else 0}:$positionMs").apply()
+		pending().edit().putString(positionKey(itemId),"${if (finished) 1 else 0}:$positionMs").apply()
 		scope.launch { report() }
 	}
 
 	/** Sends the notes to the server. Does nothing when there is none; keeps them when it is out of reach. */
 	suspend fun report() {
 		if (!ready || reporting || Jelly.session.value == null) return
-		val notes = pending().all
+		// Each note goes to the account that watched the title, and waits until it is signed in again
+		val account = account()
+		val notes = pending().all.filterKeys { !it.contains('/') || it.substringBeforeLast('/') == account }
 		if (notes.isEmpty()) return
 		reporting = true
 		try {
 			for ((key, value) in notes) {
-				val id = runCatching { UUID.fromString(key) }.getOrNull()
+				val id = runCatching { UUID.fromString(key.substringAfterLast('/')) }.getOrNull()
 				val parts = (value as? String)?.split(':')
 				if (id == null || parts?.size != 2) {
 					pending().edit().remove(key).apply()

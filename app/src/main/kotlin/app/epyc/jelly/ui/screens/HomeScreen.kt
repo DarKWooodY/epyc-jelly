@@ -102,7 +102,17 @@ object HomeStore {
 
 	private val latestTypes = setOf(CollectionType.MOVIES, CollectionType.TVSHOWS, CollectionType.MUSIC, null)
 
+	/** The account the content above belongs to: another account never sees it, even for a moment. */
+	private var owner: String? = null
+
+	private fun sessionKey() = Jelly.session.value?.let { "${it.serverUrl}|${it.userId}" }
+
 	suspend fun refresh() {
+		val key = sessionKey()
+		if (key != owner) {
+			clear()
+			owner = key
+		}
 		// The live connection with the server is opened early, so a group can be used right away
 		app.epyc.jelly.data.SyncPlay.listen()
 		app.epyc.jelly.data.Settings.syncWithAccount()
@@ -111,26 +121,34 @@ object HomeStore {
 				val viewsJob = async { Repo.views() }
 				val continueJob = async { Repo.resume() }
 				val nextUpJob = async { Repo.nextUp() }
-				views = viewsJob.await()
-				continueWatching = continueJob.await()
+				val newViews = viewsJob.await()
+				val newContinue = continueJob.await()
 				// An episode in progress already sits in "continue watching": no need to show it twice
-				val resuming = continueWatching.mapTo(HashSet()) { it.id }
-				nextUp = nextUpJob.await().filter { it.id !in resuming }
-				views
+				val resuming = newContinue.mapTo(HashSet()) { it.id }
+				val newNextUp = nextUpJob.await().filter { it.id !in resuming }
+				val newLatest = newViews
 					.filter { it.collectionType in latestTypes || it.collectionType == CollectionType.HOMEVIDEOS }
 					.map { view -> async { view.id to runCatching { Repo.latest(view.id) }.getOrDefault(emptyList()) } }
 					.awaitAll()
-					.forEach { (id, items) -> latest[id] = items }
+				// The account changed while this was loading: these answers belong to the one that was left
+				if (sessionKey() != key) return@coroutineScope
+				views = newViews
+				continueWatching = newContinue
+				nextUp = newNextUp
+				latest.clear()
+				newLatest.forEach { (id, items) -> latest[id] = items }
 			}
+			if (sessionKey() != key) return
 			error = null
 			// The server answers: tell it what was watched from the device while it was out of reach
 			app.epyc.jelly.data.Downloads.report()
 			// Mirror what the viewer is watching on the home screen of the TV
 			app.epyc.jelly.data.TvHome.publish(Jelly.appContext, continueWatching, nextUp, views.flatMap { latest[it.id].orEmpty() })
 		} catch (err: Exception) {
+			if (sessionKey() != key) return
 			if (!loaded) error = err.message ?: str(R.string.server_unreachable)
 		}
-		loaded = true
+		if (sessionKey() == key) loaded = true
 	}
 
 	fun clear() {

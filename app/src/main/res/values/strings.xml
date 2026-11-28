@@ -243,6 +243,7 @@
 	<string name="no_jellyfin_server_found_at_this_address">No Jellyfin server found at this address.</string>
 	<string name="sign_in_refused_check_the_username_and_the_p">Sign-in refused. Check the username and the password.</string>
 	<string name="address_of_your_jellyfin_server">Address of your Jellyfin server</string>
+	<string name="server_address_example">https://jellyfin.example.com</string>
 	<string name="connecting">Connecting…</string>
 	<string name="continue_text">Continue</string>
 	<string name="username">Username</string>

@@ -225,7 +225,7 @@ fun LoginScreen() {
 							GlassTextField(
 								value = serverUrl,
 								onValueChange = { serverUrl = it },
-								placeholder = "https://jellyfin.exemple.fr",
+								placeholder = str(R.string.server_address_example),
 								keyboardType = KeyboardType.Uri,
 								imeAction = ImeAction.Go,
 								onDone = ::connect,
