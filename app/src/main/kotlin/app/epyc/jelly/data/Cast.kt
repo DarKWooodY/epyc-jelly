@@ -228,6 +228,14 @@ object Cast {
 				}
 				var path = media.transcodingUrl ?: error("Le serveur ne propose aucun flux à diffuser")
 				// What every Cast device plays; subtitles are drawn into the picture by the server
+				val target = session?.castDevice
+				val model = target?.modelName.orEmpty()
+				android.util.Log.i("EpycJelly", "cast target model=$model video=${target?.hasCapability(com.google.android.gms.cast.CastDevice.CAPABILITY_VIDEO_OUT)} audio=${target?.hasCapability(com.google.android.gms.cast.CastDevice.CAPABILITY_AUDIO_OUT)}")
+				// The small Nest screens only decode up to 720p
+				if (model.contains("Nest Hub", ignoreCase = true) || model.contains("Home Hub", ignoreCase = true)) {
+					path = path.setQuery("MaxWidth", "1280").setQuery("MaxHeight", "720").setQuery("h264-level", "41")
+				}
+				path = path.setQuery("EnableSubtitlesInManifest", "false")
 				path = path.setQuery("VideoCodec", "h264").setQuery("AudioCodec", "aac").setQuery("TranscodingMaxAudioChannels", "2")
 					// Plain stereo AAC: multichannel AAC is not played by every Cast device
 					.setQuery("MaxAudioChannels", "2").setQuery("AudioChannels", "2").setQuery("AudioBitrate", "192000").setQuery("aac-audiochannels", "2")
@@ -255,7 +263,10 @@ object Cast {
 					.setStreamDuration(duration)
 					.build()
 				val remote = client ?: error("L'appareil n'est plus connecté")
-				remote.load(MediaLoadRequestData.Builder().setMediaInfo(mediaInfo).setAutoplay(true).setCurrentTime(startMs).build())
+				remote.load(MediaLoadRequestData.Builder().setMediaInfo(mediaInfo).setAutoplay(true).setCurrentTime(startMs).build()).setResultCallback { result ->
+					val failure = result.mediaError
+					android.util.Log.i("EpycJelly", "cast load result: status=${result.status.statusCode} ${result.status.statusMessage} type=${failure?.type} detail=${failure?.detailedErrorCode} reason=${failure?.reason}")
+				}
 
 				playSessionId = info.playSessionId
 				mediaSourceId = media.id
