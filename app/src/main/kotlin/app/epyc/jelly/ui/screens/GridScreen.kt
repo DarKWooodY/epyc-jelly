@@ -49,6 +49,7 @@ import app.epyc.jelly.data.Repo
 import app.epyc.jelly.ui.GridSource
 import app.epyc.jelly.ui.LocalNav
 import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.Screen
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.theme.Abyss
 import app.epyc.jelly.ui.theme.Edge
@@ -105,6 +106,7 @@ fun GridScreen(source: GridSource) {
 		}.onFailure { error = it.message ?: "Chargement impossible" }
 	}
 
+	val musicLibrary = (source as? GridSource.Library)?.view?.collectionType == org.jellyfin.sdk.model.api.CollectionType.MUSIC
 	Box(Modifier.fillMaxSize()) {
 		AuroraBackground()
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -119,8 +121,8 @@ fun GridScreen(source: GridSource) {
 				T(
 					text = when {
 						error != null -> error.orEmpty()
-						total > 1 -> "$total titres"
-						total == 1 -> "1 titre"
+						total > 1 -> "$total ${if (musicLibrary) "albums" else "titres"}"
+						total == 1 -> if (musicLibrary) "1 album" else "1 titre"
 						total == 0 -> "Rien à afficher"
 						else -> "Chargement…"
 					},
@@ -129,6 +131,17 @@ fun GridScreen(source: GridSource) {
 					modifier = Modifier.weight(1f).padding(start = 16.dp, top = 12.dp),
 				)
 				if (library != null && !compact) LibraryFilters(sort, filter, genre, genres.isNotEmpty()) { picker = it }
+			}
+			// A music library is more than its albums: the other ways in sit right under its name
+			if (musicLibrary && library != null) Row(
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				modifier = Modifier.padding(start = Edge - 4.dp, end = Edge, top = 6.dp).horizontalScroll(rememberScrollState()),
+			) {
+				listOf("Artistes" to "artists", "Titres" to "songs", "Playlists" to "playlists").forEach { (label, kind) ->
+					PillButton(label, focusKey = "music-$kind", onClick = {
+						nav.push(Screen.MusicBrowse(library.id, "$label · ${library.name.orEmpty()}", kind))
+					})
+				}
 			}
 			Row(
 				verticalAlignment = Alignment.CenterVertically,

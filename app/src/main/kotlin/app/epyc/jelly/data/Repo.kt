@@ -5,6 +5,10 @@ import kotlinx.coroutines.coroutineScope
 import org.jellyfin.sdk.api.client.extensions.genresApi
 import org.jellyfin.sdk.api.client.extensions.imageApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
+import org.jellyfin.sdk.api.client.extensions.lyricsApi
+import org.jellyfin.sdk.api.client.extensions.instantMixApi
+import org.jellyfin.sdk.api.client.extensions.playlistsApi
+import org.jellyfin.sdk.api.client.extensions.artistsApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
@@ -150,6 +154,84 @@ object Repo {
 			fields = fields,
 		).content.items
 
+	// region Music
+
+	/** One kind of thing in a music library (tracks, albums, playlists), by name, a page at a time. */
+	suspend fun musicItems(viewId: UUID?, kind: BaseItemKind, startIndex: Int, limit: Int): Page {
+		val result = api.itemsApi.getItems(
+			parentId = if (kind == BaseItemKind.PLAYLIST) null else viewId,
+			recursive = true,
+			includeItemTypes = listOf(kind),
+			sortBy = listOf(ItemSortBy.SORT_NAME),
+			startIndex = startIndex,
+			limit = limit,
+			fields = fields,
+		).content
+		return Page(result.items, result.totalRecordCount)
+	}
+
+	suspend fun artists(viewId: UUID?, startIndex: Int, limit: Int): Page {
+		val result = api.artistsApi.getAlbumArtists(parentId = viewId, startIndex = startIndex, limit = limit, fields = fields).content
+		return Page(result.items, result.totalRecordCount)
+	}
+
+	suspend fun albumsBy(artistId: UUID): List<BaseItemDto> =
+		api.itemsApi.getItems(
+			albumArtistIds = listOf(artistId),
+			recursive = true,
+			includeItemTypes = listOf(BaseItemKind.MUSIC_ALBUM),
+			sortBy = listOf(ItemSortBy.PRODUCTION_YEAR, ItemSortBy.SORT_NAME),
+			sortOrder = listOf(SortOrder.DESCENDING),
+			fields = fields,
+		).content.items
+
+	suspend fun tracksBy(artistId: UUID): List<BaseItemDto> =
+		api.itemsApi.getItems(
+			artistIds = listOf(artistId),
+			recursive = true,
+			includeItemTypes = listOf(BaseItemKind.AUDIO),
+			sortBy = listOf(ItemSortBy.ALBUM, ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER),
+			limit = 500,
+			fields = fields,
+		).content.items
+
+	/** Tracks of a playlist, in the order the playlist keeps them. */
+	suspend fun playlistTracks(playlistId: UUID): List<BaseItemDto> =
+		api.playlistsApi.getPlaylistItems(playlistId = playlistId, userId = Jelly.session.value?.userId, fields = fields).content.items
+			.filter { it.type == BaseItemKind.AUDIO }
+
+	suspend fun musicPlaylists(): List<BaseItemDto> =
+		api.itemsApi.getItems(
+			recursive = true,
+			includeItemTypes = listOf(BaseItemKind.PLAYLIST),
+			sortBy = listOf(ItemSortBy.SORT_NAME),
+			fields = fields,
+		).content.items.filter { it.mediaType == org.jellyfin.sdk.model.api.MediaType.AUDIO || it.mediaType == org.jellyfin.sdk.model.api.MediaType.UNKNOWN }
+
+	suspend fun addToPlaylist(playlistId: UUID, ids: List<UUID>) {
+		api.playlistsApi.addItemToPlaylist(playlistId = playlistId, ids = ids, userId = Jelly.session.value?.userId)
+	}
+
+	/** Tracks the server finds close to this one, album or artist. */
+	suspend fun instantMix(itemId: UUID): List<BaseItemDto> =
+		api.instantMixApi.getInstantMixFromItem(itemId = itemId, userId = Jelly.session.value?.userId, limit = 100, fields = fields).content.items
+
+	/** Lines of the lyrics with the moment each one starts (null when they are not timed). Empty when there are none. */
+	suspend fun lyrics(itemId: UUID): List<Pair<Long?, String>> = runCatching {
+		api.lyricsApi.getLyrics(itemId = itemId).content.lyrics.map { it.start?.ticksToMs to it.text }
+	}.getOrDefault(emptyList())
+
+	/** Every track behind a track, an album, a playlist or an artist. */
+	suspend fun tracksOf(item: BaseItemDto): List<BaseItemDto> = when (item.type) {
+		BaseItemKind.AUDIO -> listOf(item)
+		BaseItemKind.MUSIC_ALBUM -> tracks(item.id)
+		BaseItemKind.PLAYLIST -> playlistTracks(item.id)
+		BaseItemKind.MUSIC_ARTIST -> tracksBy(item.id)
+		else -> emptyList()
+	}
+
+	// endregion
+
 	suspend fun children(parentId: UUID): List<BaseItemDto> =
 		api.itemsApi.getItems(
 			parentId = parentId,
@@ -167,14 +249,21 @@ object Repo {
 			fields = fields,
 		).content.items
 
-	suspend fun search(query: String): List<BaseItemDto> =
-		api.itemsApi.getItems(
+	suspend fun search(query: String): List<BaseItemDto> {
+		val titles = api.itemsApi.getItems(
 			searchTerm = query,
 			recursive = true,
-			includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE, BaseItemKind.BOX_SET),
-			limit = 48,
+			includeItemTypes = listOf(
+				BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE, BaseItemKind.BOX_SET,
+				BaseItemKind.MUSIC_ALBUM, BaseItemKind.AUDIO, BaseItemKind.PLAYLIST,
+			),
+			limit = 60,
 			fields = fields,
 		).content.items
+		// Artists are not ordinary items: the server lists them apart
+		val artists = runCatching { api.artistsApi.getArtists(searchTerm = query, limit = 12, fields = fields).content.items }.getOrDefault(emptyList())
+		return artists + titles
+	}
 
 	suspend fun setFavorite(id: UUID, favorite: Boolean) {
 		if (favorite) api.userLibraryApi.markFavoriteItem(itemId = id)

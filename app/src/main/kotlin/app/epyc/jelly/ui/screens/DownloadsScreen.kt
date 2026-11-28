@@ -43,6 +43,7 @@ import androidx.media3.exoplayer.offline.Download
 import app.epyc.jelly.data.Downloads
 import app.epyc.jelly.data.Repo
 import app.epyc.jelly.data.Settings
+import app.epyc.jelly.data.artistLine
 import app.epyc.jelly.data.displaySubtitle
 import app.epyc.jelly.data.displayTitle
 import app.epyc.jelly.data.formatBytes
@@ -69,6 +70,8 @@ fun downloadTargetFor(item: BaseItemDto): DownloadTarget? = when (item.type) {
 	BaseItemKind.SERIES -> DownloadTarget("${item.name.orEmpty()} · série complète") {
 		Repo.seasons(item.id).flatMap { season -> Repo.episodes(item.id, season.id) }
 	}
+	BaseItemKind.AUDIO, BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST ->
+		DownloadTarget(item.name.orEmpty()) { Repo.tracksOf(item) }
 	else -> null
 }
 
@@ -100,9 +103,19 @@ fun DownloadDialog(target: DownloadTarget) {
 		list == null -> "Préparation…"
 		count == 0 -> "Déjà téléchargé"
 		count == 1 -> if (Settings.downloadWifiOnly) "En Wi-Fi uniquement (réglable)" else "Sur n'importe quel réseau"
-		else -> "$count épisodes"
+		else -> if (list.all { it.type == BaseItemKind.AUDIO }) "$count titres" else "$count épisodes"
 	}
-	val options = if (list.isNullOrEmpty()) listOf(Option("Fermer") { nav.downloadTarget = null }) else Downloads.qualities.map { quality ->
+	val music = !list.isNullOrEmpty() && list.all { it.type == BaseItemKind.AUDIO }
+	val options = if (list.isNullOrEmpty()) listOf(Option("Fermer") { nav.downloadTarget = null }) else if (music) listOf(
+		// Music is kept as it is: nothing to choose
+		Option(if (count == 1) "Télécharger ce titre" else "Télécharger les $count titres", Icons.Rounded.Download, detail = "Fichiers d'origine, sans perte de qualité") {
+			Downloads.enqueue(list, Downloads.qualities.first())
+			if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+			app.epyc.jelly.data.SyncPlay.notice = if (count == 1) "Téléchargement ajouté" else "$count téléchargements ajoutés"
+			nav.downloadTarget = null
+		},
+		Option("Annuler") { nav.downloadTarget = null },
+	) else Downloads.qualities.map { quality ->
 		val size = list.sumOf { Downloads.estimate(it, quality) }
 		Option(
 			label = quality.label,
@@ -139,6 +152,20 @@ fun DownloadsScreen() {
 		}
 	}
 	val entries = Downloads.entries
+	val context = androidx.compose.ui.platform.LocalContext.current
+	fun playDownload(entry: Downloads.Entry) {
+		if (entry.meta.item.type != BaseItemKind.AUDIO) {
+			nav.push(Screen.Player(entry.id))
+			return
+		}
+		// The album goes on with what else of it is on the device
+		val album = Downloads.entries
+			.filter { it.complete && it.meta.item.type == BaseItemKind.AUDIO && it.meta.item.albumId == entry.meta.item.albumId }
+			.map { it.meta.item }
+			.sortedWith(compareBy({ it.parentIndexNumber ?: 0 }, { it.indexNumber ?: 0 }))
+		app.epyc.jelly.data.Music.play(context, album, album.indexOfFirst { it.id == entry.id }.coerceAtLeast(0))
+		nav.push(Screen.Music)
+	}
 
 	Box(Modifier.fillMaxSize()) {
 		AuroraBackground()
@@ -181,7 +208,7 @@ fun DownloadsScreen() {
 			}
 			items(entries, key = { it.id }) { entry ->
 				DownloadRow(entry, compact, autoFocus = entry == entries.first(), onMenu = { selected = entry }) {
-					if (entry.complete) nav.push(Screen.Player(entry.id)) else selected = entry
+					if (entry.complete) playDownload(entry) else selected = entry
 				}
 			}
 		}
@@ -196,7 +223,7 @@ fun DownloadsScreen() {
 			options = buildList {
 				if (entry.complete) add(Option("Lire", Icons.Rounded.PlayArrow) {
 					selected = null
-					nav.push(Screen.Player(entry.id))
+					playDownload(entry)
 				})
 				if (entry.failed) add(Option("Réessayer", Icons.Rounded.Refresh) {
 					Downloads.retry(entry)
@@ -259,11 +286,13 @@ private fun DownloadRow(entry: Downloads.Entry, compact: Boolean, autoFocus: Boo
 		) {
 			NetImage(
 				entry.meta.landscape ?: entry.meta.poster,
-				Modifier.width(if (compact) 112.dp else 168.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Abyss.BackgroundRaised),
+				if (item.type == BaseItemKind.AUDIO) Modifier.width(if (compact) 64.dp else 94.dp).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).background(Abyss.BackgroundRaised)
+				else Modifier.width(if (compact) 112.dp else 168.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(Abyss.BackgroundRaised),
 			)
 			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-				T(item.displayTitle(), style = Type.BodyStrong, maxLines = 1)
-				item.displaySubtitle()?.let { T(it, style = Type.Label, color = Abyss.TextDim, maxLines = 1) }
+				T(if (item.type == BaseItemKind.AUDIO) item.name.orEmpty() else item.displayTitle(), style = Type.BodyStrong, maxLines = 1)
+				(if (item.type == BaseItemKind.AUDIO) listOfNotNull(item.artistLine(), item.album).joinToString(" — ").ifBlank { null } else item.displaySubtitle())
+					?.let { T(it, style = Type.Label, color = Abyss.TextDim, maxLines = 1) }
 				T("${entry.meta.quality} · $state", style = Type.Label, color = if (entry.failed) Abyss.Heart else Abyss.TextDim, maxLines = 1)
 				if (!entry.complete) Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(4.dp).clip(Abyss.PillShape).background(Abyss.ProgressTrack)) {
 					Box(Modifier.fillMaxWidth(entry.percent / 100f).height(4.dp).background(Abyss.Progress))

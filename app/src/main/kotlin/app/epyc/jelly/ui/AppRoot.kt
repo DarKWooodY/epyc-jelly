@@ -186,6 +186,8 @@ private fun SignedIn() {
 						Screen.CastRemote -> app.epyc.jelly.ui.screens.CastRemoteScreen()
 						is Screen.Album -> app.epyc.jelly.ui.screens.AlbumScreen(screen.id)
 						Screen.Music -> app.epyc.jelly.ui.screens.NowPlayingScreen()
+						is Screen.Artist -> app.epyc.jelly.ui.screens.ArtistScreen(screen.id)
+						is Screen.MusicBrowse -> app.epyc.jelly.ui.screens.MusicBrowseScreen(screen.viewId, screen.title, screen.kind)
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
 						is Screen.Player -> app.epyc.jelly.ui.components.CenteredFocusScroll {

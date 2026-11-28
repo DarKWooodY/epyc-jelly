@@ -39,6 +39,8 @@ sealed interface Screen {
 	data object Downloads : Screen
 	data object CastRemote : Screen
 	data class Album(val id: UUID) : Screen
+	data class Artist(val id: UUID) : Screen
+	data class MusicBrowse(val viewId: UUID, val title: String, val kind: String) : Screen
 	data object Music : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
@@ -96,9 +98,12 @@ class Navigator {
 	fun open(item: BaseItemDto) {
 		when (item.type) {
 			BaseItemKind.SEASON -> push(Screen.Details(item.seriesId ?: item.id))
+			// A playlist of music is a list of tracks like an album; one of films is a wall of posters
+			BaseItemKind.PLAYLIST ->
+				if (item.mediaType == org.jellyfin.sdk.model.api.MediaType.VIDEO) push(Screen.Grid(GridSource.Children(item))) else push(Screen.Album(item.id))
+			BaseItemKind.MUSIC_ARTIST -> push(Screen.Artist(item.id))
 			BaseItemKind.BOX_SET,
 			BaseItemKind.FOLDER,
-			BaseItemKind.PLAYLIST,
 			BaseItemKind.PHOTO_ALBUM -> push(Screen.Grid(GridSource.Children(item)))
 			BaseItemKind.COLLECTION_FOLDER,
 			BaseItemKind.USER_VIEW -> push(Screen.Grid(GridSource.Library(item)))

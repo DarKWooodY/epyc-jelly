@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.statusBarsPadding
+import app.epyc.jelly.data.artistLine
 import app.epyc.jelly.data.displaySubtitle
 import app.epyc.jelly.data.displayTitle
 import app.epyc.jelly.ui.LocalNav
@@ -79,6 +80,11 @@ fun ItemMenu(item: BaseItemDto) {
 	val scope = rememberCoroutineScope()
 	fun close() {
 		nav.menuItem = null
+	}
+
+	if (item.type in musicTypes) {
+		MusicMenu(item)
+		return
 	}
 
 	val playable = item.type in playableTypes
@@ -144,6 +150,118 @@ fun ItemMenu(item: BaseItemDto) {
 	}
 
 	OptionsDialog(title = item.displayTitle(), subtitle = item.displaySubtitle(), options = options, onDismiss = ::close)
+}
+
+private val musicTypes = setOf(BaseItemKind.AUDIO, BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST)
+
+/** What can be done with a track, an album, an artist or a playlist. */
+@Composable
+private fun MusicMenu(item: BaseItemDto) {
+	val nav = LocalNav.current
+	val context = LocalContext.current
+	val scope = rememberCoroutineScope()
+	val music = app.epyc.jelly.data.Music
+	var favorite by remember(item.id) { mutableStateOf(item.userData?.isFavorite == true) }
+	var playlists by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	fun close() {
+		nav.menuItem = null
+	}
+	// The tracks behind the item are fetched when an action needs them
+	fun withTracks(action: (List<BaseItemDto>) -> Unit) {
+		close()
+		scope.launch {
+			runCatching { Repo.tracksOf(item) }
+				.onSuccess { if (it.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = "Aucun titre à lire" else action(it) }
+				.onFailure { app.epyc.jelly.data.SyncPlay.notice = "Impossible de joindre le serveur" }
+		}
+	}
+
+	playlists?.let { list ->
+		OptionsDialog(
+			title = "Ajouter à une playlist",
+			subtitle = if (list.isEmpty()) "Aucune playlist de musique sur ce compte" else item.name,
+			options = list.map { playlist ->
+				Option(playlist.name.orEmpty(), Icons.Rounded.Add) {
+					playlists = null
+					close()
+					scope.launch {
+						val added = runCatching { Repo.addToPlaylist(playlist.id, Repo.tracksOf(item).map { it.id }) }.isSuccess
+						app.epyc.jelly.data.SyncPlay.notice = if (added) "Ajouté à « ${playlist.name.orEmpty()} »" else "L'ajout a échoué"
+					}
+				}
+			} + Option("Retour") { playlists = null },
+			onDismiss = { playlists = null },
+		)
+		return
+	}
+
+	val single = item.type == BaseItemKind.AUDIO
+	val downloaded = if (single) app.epyc.jelly.data.Downloads.find(item.id) else null
+	val options = buildList {
+		add(Option("Lire", Icons.Rounded.PlayArrow) {
+			withTracks { tracks ->
+				music.play(context, tracks)
+				if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
+			}
+		})
+		if (!single) add(Option("Lecture aléatoire", Icons.Rounded.Replay) {
+			withTracks { tracks ->
+				music.play(context, tracks, tracks.indices.random(), shuffled = true)
+				if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
+			}
+		})
+		add(Option("Lire ensuite", Icons.Rounded.Add, detail = "Juste après le titre en cours") {
+			withTracks { tracks ->
+				music.add(context, tracks, next = true)
+				app.epyc.jelly.data.SyncPlay.notice = "Sera lu ensuite"
+			}
+		})
+		add(Option("Ajouter à la file", Icons.Rounded.Add, detail = "À la fin de la file de lecture") {
+			withTracks { tracks ->
+				music.add(context, tracks, next = false)
+				app.epyc.jelly.data.SyncPlay.notice = "Ajouté à la file de lecture"
+			}
+		})
+		add(Option("Mix instantané", Icons.Rounded.Groups, detail = "Des titres proches, choisis par le serveur") {
+			close()
+			scope.launch {
+				val mix = runCatching { Repo.instantMix(item.id) }.getOrDefault(emptyList())
+				if (mix.isEmpty()) app.epyc.jelly.data.SyncPlay.notice = "Le serveur n'a rien trouvé de proche" else {
+					music.play(context, mix)
+					if (nav.current.screen != Screen.Music) nav.push(Screen.Music)
+				}
+			}
+		})
+		if (item.type != BaseItemKind.PLAYLIST) add(Option("Ajouter à une playlist", Icons.Rounded.Add) {
+			scope.launch { playlists = runCatching { Repo.musicPlaylists() }.getOrDefault(emptyList()) }
+		})
+		val albumId = item.albumId
+		if (single && albumId != null && (nav.current.screen as? Screen.Album)?.id != albumId) add(Option("Voir l'album", Icons.Rounded.Info) {
+			close()
+			nav.push(Screen.Album(albumId))
+		})
+		add(Option(if (favorite) "Retirer des favoris" else "Ajouter aux favoris", if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder) {
+			val wanted = !favorite
+			favorite = wanted
+			close()
+			scope.launch { runCatching { Repo.setFavorite(item.id, wanted) } }
+		})
+		if (downloaded != null) add(Option("Supprimer le téléchargement", Icons.Rounded.Close) {
+			app.epyc.jelly.data.Downloads.remove(downloaded)
+			close()
+		}) else downloadTargetFor(item)?.let { target ->
+			add(Option("Télécharger", Icons.Rounded.Download, detail = "Pour écouter sans connexion") {
+				close()
+				nav.downloadTarget = target
+			})
+		}
+	}
+	OptionsDialog(
+		title = item.name.orEmpty(),
+		subtitle = listOfNotNull(item.artistLine(), if (single) item.album else null).joinToString(" — ").ifBlank { null },
+		options = options,
+		onDismiss = ::close,
+	)
 }
 
 /** What belongs to the session that is being left: its home screen, its group, its rows on the TV. */

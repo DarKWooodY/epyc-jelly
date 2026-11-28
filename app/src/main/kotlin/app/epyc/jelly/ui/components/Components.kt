@@ -512,6 +512,7 @@ fun SkeletonRow(modifier: Modifier = Modifier, landscape: Boolean = true) {
 private val menuTypes = setOf(
 	BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.EPISODE, BaseItemKind.SEASON,
 	BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO, BaseItemKind.BOX_SET,
+	BaseItemKind.MUSIC_ALBUM, BaseItemKind.AUDIO, BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST,
 )
 
 /** Long press (or the Menu key) on a title opens its options. Libraries and folders have none. */

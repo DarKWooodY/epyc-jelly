@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.jellyfin.sdk.api.client.extensions.audioApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
@@ -168,7 +169,9 @@ object Downloads {
 		runCatching { json.decodeFromString(Meta.serializer(), String(download.request.data, Charsets.UTF_8)) }.getOrNull()
 
 	/** "Coven Academy — S1 · E1 — A Hex Education" */
-	private fun Meta.label(): String = listOfNotNull(item.displayTitle(), item.displaySubtitle()).joinToString(" — ")
+	private fun Meta.label(): String =
+		if (item.type == BaseItemKind.AUDIO) listOfNotNull(item.name, item.artistLine()).joinToString(" — ")
+		else listOfNotNull(item.displayTitle(), item.displaySubtitle()).joinToString(" — ")
 
 	/** Opens the app on the list of downloads. */
 	private fun openDownloads(): android.app.PendingIntent = android.app.PendingIntent.getActivity(
@@ -183,6 +186,21 @@ object Downloads {
 		val done = download.state == Download.STATE_COMPLETED
 		if (!done && download.state != Download.STATE_FAILED) return
 		val meta = metaOf(download) ?: return
+		// An album is many files: one notification that keeps count, not one per track
+		if (done && meta.item.type == BaseItemKind.AUDIO) {
+			val ready = entries.count { it.complete && it.meta.item.type == BaseItemKind.AUDIO }
+			val summary = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
+				.setSmallIcon(R.drawable.ic_download_done_notification)
+				.setContentTitle("Musique téléchargée")
+				.setContentText(if (ready > 1) "$ready titres prêts à écouter sans connexion" else meta.label())
+				.setSubText(meta.item.album)
+				.setContentIntent(openDownloads())
+				.setOnlyAlertOnce(true)
+				.setAutoCancel(true)
+				.build()
+			runCatching { notifications().notify(4203, summary) }
+			return
+		}
 		val notification = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
 			.setSmallIcon(if (done) R.drawable.ic_download_done_notification else R.drawable.ic_download_notification)
 			.setContentTitle(if (done) "Téléchargement terminé" else "Téléchargement interrompu")
@@ -331,7 +349,9 @@ object Downloads {
 
 	/** Queues titles. Returns at once: the server is asked in the background, one title after the other. */
 	fun enqueue(items: List<BaseItemDto>, quality: Quality) {
-		val wanted = items.filter { find(it.id) == null && (it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.EPISODE || it.type == BaseItemKind.VIDEO) }
+		val wanted = items.filter {
+			find(it.id) == null && (it.type == BaseItemKind.MOVIE || it.type == BaseItemKind.EPISODE || it.type == BaseItemKind.VIDEO || it.type == BaseItemKind.AUDIO)
+		}
 		if (wanted.isEmpty()) return
 		preparing += wanted.size
 		scope.launch {
@@ -349,7 +369,33 @@ object Downloads {
 		}
 	}
 
+	/** A track is always kept as the file it is: music is small, and converting it would only cost quality. */
+	private suspend fun prepareTrack(item: BaseItemDto): DownloadRequest {
+		val api = Jelly.api
+		val media = api.mediaInfoApi.getPostedPlaybackInfo(
+			itemId = item.id,
+			data = PlaybackInfoDto(userId = Jelly.session.value?.userId),
+		).content.mediaSources.firstOrNull() ?: throw IllegalStateException("Aucune source pour ce titre")
+		val url = api.audioApi.getAudioStreamUrl(itemId = item.id, container = media.container, mediaSourceId = media.id, static = true)
+		val art = File(context.filesDir, "download-art").apply { mkdirs() }
+		val cover = fetch(Img.cover(item, 480), File(art, "${item.id}-cover.jpg"))
+		val meta = Meta(
+			item = item.copy(mediaSources = null, mediaStreams = null, people = null),
+			source = media,
+			quality = "Originale",
+			converted = false,
+			audioIndex = null,
+			estimatedBytes = media.size ?: 0L,
+			poster = cover,
+			landscape = null,
+		)
+		return DownloadRequest.Builder(item.id.toString(), Uri.parse(url))
+			.setData(json.encodeToString(Meta.serializer(), meta).toByteArray(Charsets.UTF_8))
+			.build()
+	}
+
 	private suspend fun prepare(item: BaseItemDto, quality: Quality): DownloadRequest {
+		if (item.type == BaseItemKind.AUDIO) return prepareTrack(item)
 		val api = Jelly.api
 		val original = quality.kbps == null
 		val bitrate = (quality.kbps ?: 200_000) * 1000

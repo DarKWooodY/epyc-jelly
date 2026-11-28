@@ -71,11 +71,13 @@ object Music {
 		val http = DefaultHttpDataSource.Factory()
 			.setAllowCrossProtocolRedirects(true)
 			.setDefaultRequestProperties(mapOf("Authorization" to Jelly.authorizationHeader()))
+		// A downloaded track is read from the device, the others from the server
+		val source = Downloads.playbackDataSource(http)
 		val created = ExoPlayer.Builder(appContext)
 			.setRenderersFactory(
 				DefaultRenderersFactory(appContext).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
 			)
-			.setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(appContext, http)))
+			.setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(appContext, source)))
 			.setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
 			// Headphones unplugged: the music stops instead of blasting from the speaker
 			.setHandleAudioBecomingNoisy(true)
@@ -103,30 +105,7 @@ object Music {
 	fun play(context: Context, tracks: List<BaseItemDto>, startIndex: Int = 0, shuffled: Boolean = false) {
 		if (tracks.isEmpty()) return
 		val player = player(context)
-		val api = Jelly.api
-		val items = tracks.map { track ->
-			val url = api.universalAudioApi.getUniversalAudioStreamUrl(
-				itemId = track.id,
-				container = listOf("opus", "mp3", "aac", "m4a", "m4b", "flac", "webma", "wav", "ogg"),
-				userId = Jelly.session.value?.userId,
-				audioCodec = "aac",
-				maxStreamingBitrate = 320_000_000,
-				transcodingContainer = "mp4",
-				transcodingProtocol = MediaStreamProtocol.HLS,
-			)
-			MediaItem.Builder()
-				.setMediaId(track.id.toString())
-				.setUri(url)
-				.setMediaMetadata(
-					MediaMetadata.Builder()
-						.setTitle(track.name)
-						.setArtist(track.artistLine())
-						.setAlbumTitle(track.album)
-						.setArtworkUri(Img.cover(track, 600)?.let(Uri::parse))
-						.build()
-				)
-				.build()
-		}
+		val items = tracks.map(::mediaItem)
 		queue = tracks
 		shuffle = shuffled
 		player.shuffleModeEnabled = shuffled
@@ -137,6 +116,45 @@ object Music {
 		report()
 		// Keeps the music alive, with its controls, once the app leaves the screen
 		runCatching { context.applicationContext.startService(Intent(context.applicationContext, MusicService::class.java)) }
+	}
+
+	private fun mediaItem(track: BaseItemDto): MediaItem {
+		// The address a download was fetched from is also the key to find it again on the device
+		val url = Downloads.playable(track.id)?.download?.request?.uri?.toString()
+			?: Jelly.api.universalAudioApi.getUniversalAudioStreamUrl(
+				itemId = track.id,
+				container = listOf("opus", "mp3", "aac", "m4a", "m4b", "flac", "webma", "wav", "ogg"),
+				userId = Jelly.session.value?.userId,
+				audioCodec = "aac",
+				maxStreamingBitrate = 320_000_000,
+				transcodingContainer = "mp4",
+				transcodingProtocol = MediaStreamProtocol.HLS,
+			)
+		return MediaItem.Builder()
+			.setMediaId(track.id.toString())
+			.setUri(url)
+			.setMediaMetadata(
+				MediaMetadata.Builder()
+					.setTitle(track.name)
+					.setArtist(track.artistLine())
+					.setAlbumTitle(track.album)
+					.setArtworkUri(Img.cover(track, 600)?.let(Uri::parse))
+					.build()
+			)
+			.build()
+	}
+
+	/** Slips [tracks] in right after the one playing ([next]) or at the end of the queue. Starts playing when nothing was. */
+	fun add(context: Context, tracks: List<BaseItemDto>, next: Boolean) {
+		if (tracks.isEmpty()) return
+		val player = exo
+		if (player == null || queue.isEmpty()) {
+			play(context, tracks)
+			return
+		}
+		val at = if (next) (player.currentMediaItemIndex + 1).coerceAtMost(queue.size) else queue.size
+		player.addMediaItems(at, tracks.map(::mediaItem))
+		queue = queue.toMutableList().apply { addAll(at, tracks) }
 	}
 
 	fun toggle() {
