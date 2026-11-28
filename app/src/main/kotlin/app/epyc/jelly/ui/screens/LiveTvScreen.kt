@@ -1,0 +1,500 @@
+package app.epyc.jelly.ui.screens
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import app.epyc.jelly.data.Img
+import app.epyc.jelly.data.LiveTv
+import app.epyc.jelly.data.airProgress
+import app.epyc.jelly.data.airTime
+import app.epyc.jelly.data.clock
+import app.epyc.jelly.data.programLine
+import app.epyc.jelly.ui.LocalNav
+import app.epyc.jelly.ui.components.Focusable
+import app.epyc.jelly.ui.components.Icon
+import app.epyc.jelly.ui.components.JellyLoader
+import app.epyc.jelly.ui.components.LandscapeCard
+import app.epyc.jelly.ui.components.NetImage
+import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.OptionsDialog
+import app.epyc.jelly.ui.components.PillButton
+import app.epyc.jelly.ui.theme.Abyss
+import app.epyc.jelly.ui.theme.Edge
+import app.epyc.jelly.ui.theme.LocalLayout
+import app.epyc.jelly.ui.theme.T
+import app.epyc.jelly.ui.theme.Type
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
+import org.jellyfin.sdk.model.api.TimerInfoDto
+import java.util.UUID
+
+private enum class TvTab(val label: String) { Channels("Chaînes"), Guide("Guide"), Recordings("Enregistrements"), Timers("Programmés") }
+
+/** The guide is asked for this many channels at a time, as the list is scrolled. */
+private const val GUIDE_CHUNK = 40
+
+/** Live television: the channels and what they show now, the guide, the recordings and what is set to record. */
+@Composable
+fun LiveTvScreen() {
+	val nav = LocalNav.current
+	val scope = rememberCoroutineScope()
+	val compact = LocalLayout.current.compact
+
+	var tab by remember { mutableStateOf(TvTab.Channels) }
+	var channels by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var failed by remember { mutableStateOf(false) }
+	var guide by remember { mutableStateOf<Map<UUID, List<BaseItemDto>>>(emptyMap()) }
+	var guideWanted by remember { mutableIntStateOf(GUIDE_CHUNK) }
+	var recordings by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var timers by remember { mutableStateOf<List<TimerInfoDto>?>(null) }
+	var seriesTimers by remember { mutableStateOf<List<SeriesTimerInfoDto>>(emptyList()) }
+	// Grows after something was recorded, cancelled or deleted, so the lists are read again
+	var version by remember { mutableIntStateOf(0) }
+	var notice by remember { mutableStateOf<String?>(null) }
+
+	/** The programme, the recording or the timer whose choices are shown. */
+	var chosenProgram by remember { mutableStateOf<BaseItemDto?>(null) }
+	var chosenRecording by remember { mutableStateOf<BaseItemDto?>(null) }
+	var chosenTimer by remember { mutableStateOf<TimerInfoDto?>(null) }
+	var chosenSeries by remember { mutableStateOf<SeriesTimerInfoDto?>(null) }
+
+	// What is on changes by itself: the channels are read again every minute while the screen is shown
+	LaunchedEffect(version) {
+		while (true) {
+			runCatching { LiveTv.channels() }.onSuccess {
+				channels = it
+				failed = false
+			}.onFailure { if (channels == null) failed = true }
+			delay(60_000)
+		}
+	}
+	LaunchedEffect(tab, version, guideWanted, channels?.size) {
+		when (tab) {
+			TvTab.Guide -> {
+				val ids = channels.orEmpty().take(guideWanted).map { it.id }.filter { it !in guide || version > 0 }
+				ids.chunked(GUIDE_CHUNK).forEach { chunk ->
+					runCatching { LiveTv.guide(chunk) }.onSuccess { found -> guide = guide + chunk.associateWith { found[it].orEmpty() } }
+				}
+			}
+			TvTab.Recordings -> recordings = runCatching { LiveTv.recordings() }.getOrDefault(emptyList())
+			TvTab.Timers -> {
+				timers = runCatching { LiveTv.timers() }.getOrDefault(emptyList())
+				seriesTimers = runCatching { LiveTv.seriesTimers() }.getOrDefault(emptyList())
+			}
+			TvTab.Channels -> Unit
+		}
+	}
+	LaunchedEffect(notice) {
+		if (notice != null) {
+			delay(3500)
+			notice = null
+		}
+	}
+
+	fun act(done: String, action: suspend () -> Unit) {
+		scope.launch {
+			runCatching { action() }
+				.onSuccess {
+					notice = done
+					guide = emptyMap()
+					version++
+				}
+				.onFailure { notice = "Le serveur a refusé : ${it.message ?: "erreur inconnue"}" }
+		}
+	}
+
+	Box(Modifier.fillMaxSize()) {
+		AuroraBackground()
+		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(top = if (compact) 12.dp else 30.dp)) {
+			Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(horizontal = Edge)) {
+				T("TV en direct", style = if (compact) Type.Title else Type.Display, maxLines = 1)
+				channels?.takeIf { it.isNotEmpty() }?.let {
+					T(
+						"${it.size} chaîne${if (it.size > 1) "s" else ""}",
+						color = Abyss.TextDim,
+						modifier = Modifier.padding(start = 16.dp, bottom = if (compact) 3.dp else 8.dp),
+					)
+				}
+			}
+			LazyRow(
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				contentPadding = PaddingValues(horizontal = Edge, vertical = 10.dp),
+			) {
+				items(TvTab.entries) { entry ->
+					PillButton(entry.label, prominent = tab == entry, focusKey = "tv-tab-${entry.name}", onClick = { tab = entry })
+				}
+			}
+
+			val list = channels
+			when {
+				failed -> Empty("Impossible de joindre le serveur.")
+				list == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
+				list.isEmpty() && tab != TvTab.Recordings -> Empty(
+					"Aucune chaîne pour l'instant.\nLa TV en direct se règle sur le serveur Jellyfin : Tableau de bord › TV en direct, en ajoutant un tuner ou une liste M3U.",
+				)
+				tab == TvTab.Channels -> LazyVerticalGrid(
+					columns = GridCells.Adaptive(if (compact) 300.dp else 340.dp),
+					horizontalArrangement = Arrangement.spacedBy(12.dp),
+					verticalArrangement = Arrangement.spacedBy(10.dp),
+					contentPadding = PaddingValues(start = Edge, end = Edge, top = 6.dp, bottom = 40.dp),
+					modifier = Modifier.fillMaxSize(),
+				) {
+					gridItemsIndexed(list, key = { _, channel -> channel.id }) { index, channel ->
+						ChannelCard(
+							channel = channel,
+							focusKey = "tv-ch-${channel.id}",
+							autoFocus = index == 0,
+							onClick = { nav.play(channel) },
+							onLongClick = { channel.currentProgram?.let { chosenProgram = it } },
+						)
+					}
+				}
+				tab == TvTab.Guide -> LazyColumn(
+					verticalArrangement = Arrangement.spacedBy(14.dp),
+					contentPadding = PaddingValues(top = 6.dp, bottom = 40.dp),
+					modifier = Modifier.fillMaxSize(),
+				) {
+					itemsIndexed(list, key = { _, channel -> channel.id }) { index, channel ->
+						if (index >= guideWanted - 6 && guideWanted < list.size) LaunchedEffect(guideWanted) { guideWanted += GUIDE_CHUNK }
+						GuideRow(channel, guide[channel.id], onChannel = { nav.play(channel) }, onProgram = { chosenProgram = it })
+					}
+				}
+				tab == TvTab.Recordings -> {
+					val found = recordings
+					when {
+						found == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
+						found.isEmpty() -> Empty("Aucun enregistrement.\nChoisis un programme dans le guide pour l'enregistrer.")
+						else -> LazyVerticalGrid(
+							columns = GridCells.Adaptive(if (compact) 150.dp else 224.dp),
+							horizontalArrangement = Arrangement.spacedBy(16.dp),
+							verticalArrangement = Arrangement.spacedBy(18.dp),
+							contentPadding = PaddingValues(start = Edge, end = Edge, top = 6.dp, bottom = 40.dp),
+							modifier = Modifier.fillMaxSize(),
+						) {
+							gridItemsIndexed(found, key = { _, item -> item.id }) { index, item ->
+								LandscapeCard(
+									item = item,
+									width = androidx.compose.ui.unit.Dp.Unspecified,
+									focusKey = "tv-rec-${item.id}",
+									autoFocus = index == 0,
+									onClick = { chosenRecording = item },
+								)
+							}
+						}
+					}
+				}
+				else -> {
+					val planned = timers
+					when {
+						planned == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { JellyLoader(56.dp) }
+						planned.isEmpty() && seriesTimers.isEmpty() -> Empty("Rien n'est programmé.\nChoisis un programme à venir dans le guide.")
+						else -> LazyColumn(
+							verticalArrangement = Arrangement.spacedBy(4.dp),
+							contentPadding = PaddingValues(start = Edge - 14.dp, end = Edge - 14.dp, top = 6.dp, bottom = 40.dp),
+							modifier = Modifier.fillMaxSize(),
+						) {
+							if (seriesTimers.isNotEmpty()) item { T("Séries", style = Type.Section, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)) }
+							itemsIndexed(seriesTimers, key = { _, timer -> "s-" + timer.id }) { _, timer ->
+								TimerLine(
+									icon = Icons.Rounded.Repeat,
+									title = timer.name.orEmpty(),
+									detail = listOfNotNull(
+										if (timer.recordAnyChannel == true) "Toutes les chaînes" else timer.channelName,
+										if (timer.recordNewOnly == true) "nouveaux épisodes" else "tous les épisodes",
+									).joinToString(" · "),
+									focusKey = "tv-st-${timer.id}",
+									onClick = { chosenSeries = timer },
+								)
+							}
+							if (planned.isNotEmpty()) item { T("À venir", style = Type.Section, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 4.dp)) }
+							itemsIndexed(planned, key = { _, timer -> "t-" + timer.id }) { _, timer ->
+								TimerLine(
+									icon = Icons.Rounded.FiberManualRecord,
+									title = timer.name.orEmpty(),
+									detail = listOfNotNull(timer.channelName, airTime(timer.startDate, timer.endDate)).joinToString(" · "),
+									focusKey = "tv-t-${timer.id}",
+									onClick = { chosenTimer = timer },
+								)
+							}
+						}
+					}
+				}
+			}
+		}
+
+		notice?.let {
+			Box(
+				Modifier
+					.align(Alignment.BottomCenter)
+					.windowInsetsPadding(WindowInsets.safeDrawing)
+					.padding(bottom = 24.dp)
+					.clip(Abyss.PillShape)
+					.background(Color(0xF2141820))
+					.padding(horizontal = 18.dp, vertical = 10.dp),
+			) { T(it, style = Type.BodyStrong) }
+		}
+	}
+
+	chosenProgram?.let { program ->
+		val channel = channels.orEmpty().firstOrNull { it.id == program.channelId }
+		val programId = program.id.toString().replace("-", "")
+		val onAir = program.airProgress() != null
+		OptionsDialog(
+			title = program.name.orEmpty(),
+			subtitle = listOfNotNull(program.programLine(), channel?.name ?: program.channelName, airTime(program.startDate, program.endDate)).joinToString(" · "),
+			onDismiss = { chosenProgram = null },
+			options = buildList {
+				if (onAir && channel != null) add(Option("Regarder", Icons.Rounded.PlayArrow, detail = "En direct sur ${channel.name.orEmpty()}") {
+					chosenProgram = null
+					nav.play(channel)
+				})
+				val timerId = program.timerId
+				if (timerId != null) add(Option("Annuler l'enregistrement", Icons.Rounded.Close) {
+					chosenProgram = null
+					act("Enregistrement annulé") { LiveTv.cancel(timerId) }
+				}) else add(Option("Enregistrer", Icons.Rounded.FiberManualRecord, detail = if (onAir) "À partir de maintenant" else "Ce programme seulement") {
+					chosenProgram = null
+					act("Enregistrement programmé") { LiveTv.record(programId) }
+				})
+				val seriesTimerId = program.seriesTimerId
+				if (seriesTimerId != null) add(Option("Ne plus enregistrer la série", Icons.Rounded.Close) {
+					chosenProgram = null
+					act("Série retirée des enregistrements") { LiveTv.cancelSeries(seriesTimerId) }
+				}) else if (program.isSeries == true) add(Option("Enregistrer la série", Icons.Rounded.Repeat, detail = "Tous les épisodes à venir") {
+					chosenProgram = null
+					act("Série programmée") { LiveTv.recordSeries(programId) }
+				})
+				program.overview?.takeIf { it.isNotBlank() }?.let { add(Option(it.take(220) + if (it.length > 220) "…" else "", onClick = {})) }
+			},
+		)
+	}
+	chosenRecording?.let { recording ->
+		OptionsDialog(
+			title = recording.name.orEmpty(),
+			subtitle = listOfNotNull(recording.programLine(), recording.channelName, airTime(recording.startDate, recording.endDate)).joinToString(" · "),
+			onDismiss = { chosenRecording = null },
+			options = listOf(
+				Option("Lire", Icons.Rounded.PlayArrow) {
+					chosenRecording = null
+					nav.play(recording)
+				},
+				Option("Lire depuis le début", Icons.Rounded.PlayArrow) {
+					chosenRecording = null
+					nav.play(recording, fromStart = true)
+				},
+				Option("Supprimer", Icons.Rounded.Delete, detail = "Le fichier est effacé du serveur") {
+					chosenRecording = null
+					recordings = recordings?.filter { it.id != recording.id }
+					act("Enregistrement supprimé") { LiveTv.deleteRecording(recording.id) }
+				},
+			),
+		)
+	}
+	chosenTimer?.let { timer ->
+		OptionsDialog(
+			title = timer.name.orEmpty(),
+			subtitle = listOfNotNull(timer.channelName, airTime(timer.startDate, timer.endDate)).joinToString(" · "),
+			onDismiss = { chosenTimer = null },
+			options = listOf(
+				Option("Annuler l'enregistrement", Icons.Rounded.Close) {
+					chosenTimer = null
+					timer.id?.let { id -> act("Enregistrement annulé") { LiveTv.cancel(id) } }
+				},
+			),
+		)
+	}
+	chosenSeries?.let { timer ->
+		OptionsDialog(
+			title = timer.name.orEmpty(),
+			subtitle = "Enregistrement de la série",
+			onDismiss = { chosenSeries = null },
+			options = listOf(
+				Option("Ne plus enregistrer la série", Icons.Rounded.Close) {
+					chosenSeries = null
+					timer.id?.let { id -> act("Série retirée des enregistrements") { LiveTv.cancelSeries(id) } }
+				},
+			),
+		)
+	}
+}
+
+@Composable
+private fun Empty(text: String) {
+	Box(Modifier.fillMaxSize().padding(horizontal = Edge), contentAlignment = Alignment.Center) {
+		Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+			Icon(Icons.Rounded.LiveTv, tint = Abyss.TextFaint, size = 44.dp)
+			T(text, color = Abyss.TextDim, align = androidx.compose.ui.text.style.TextAlign.Center)
+		}
+	}
+}
+
+@Composable
+private fun ChannelLogo(channel: BaseItemDto, modifier: Modifier = Modifier) {
+	Box(modifier.clip(RoundedCornerShape(10.dp)).background(Abyss.Glass), contentAlignment = Alignment.Center) {
+		val logo = Img.primary(channel, 160)
+		if (logo != null) NetImage(logo, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
+		else T(channel.channelNumber ?: channel.name.orEmpty().take(3), style = Type.BodyStrong, color = Abyss.TextDim, maxLines = 1)
+	}
+}
+
+/** A channel with what it shows right now and how far that programme is. */
+@Composable
+private fun ChannelCard(channel: BaseItemDto, focusKey: String, autoFocus: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+	Focusable(
+		onClick = onClick,
+		onLongClick = onLongClick,
+		shape = RoundedCornerShape(14.dp),
+		scale = 1.03f,
+		outline = false,
+		focusKey = focusKey,
+		autoFocus = autoFocus,
+		modifier = Modifier.fillMaxWidth(),
+	) { focused ->
+		val background by animateColorAsState(if (focused) Abyss.Accent else Abyss.Glass, tween(140), label = "channel")
+		val primary = if (focused) Abyss.OnLight else Abyss.Text
+		val secondary = if (focused) Abyss.OnLightDim else Abyss.TextDim
+		val program = channel.currentProgram
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			modifier = Modifier.fillMaxWidth().background(background).padding(10.dp),
+		) {
+			ChannelLogo(channel, Modifier.size(width = 72.dp, height = 54.dp))
+			Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+				T(
+					listOfNotNull(channel.channelNumber, channel.name).joinToString("  "),
+					style = Type.Label,
+					color = secondary,
+					maxLines = 1,
+				)
+				T(program?.name ?: "Programme inconnu", style = Type.BodyStrong, color = primary, maxLines = 1)
+				val progress = program?.airProgress()
+				if (progress != null) {
+					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+						Box(Modifier.weight(1f).height(3.dp).clip(Abyss.PillShape).background(if (focused) Color(0x33000000) else Abyss.ProgressTrack)) {
+							Box(Modifier.fillMaxWidth(progress).height(3.dp).background(if (focused) Abyss.OnLight else Abyss.Progress))
+						}
+						program.endDate?.let { T("fin " + it.clock(), style = Type.Caption, color = secondary) }
+					}
+				}
+			}
+		}
+	}
+}
+
+/** One channel of the guide: its name, then what it shows from now on, to scroll sideways. */
+@Composable
+private fun GuideRow(channel: BaseItemDto, programs: List<BaseItemDto>?, onChannel: () -> Unit, onProgram: (BaseItemDto) -> Unit) {
+	Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+		Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = Edge)) {
+			ChannelLogo(channel, Modifier.size(width = 44.dp, height = 32.dp))
+			T(listOfNotNull(channel.channelNumber, channel.name).joinToString("  "), style = Type.Section, maxLines = 1)
+		}
+		when {
+			programs == null -> Box(Modifier.padding(start = Edge).width(220.dp).height(64.dp).clip(RoundedCornerShape(12.dp)).background(Abyss.Glass))
+			programs.isEmpty() -> PillButton("Regarder la chaîne", icon = Icons.Rounded.PlayArrow, focusKey = "tv-g-${channel.id}", modifier = Modifier.padding(start = Edge), onClick = onChannel)
+			else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = Edge)) {
+				items(programs, key = { it.id }) { program ->
+					ProgramCard(program, focusKey = "tv-p-${program.id}", onClick = { onProgram(program) })
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun ProgramCard(program: BaseItemDto, focusKey: String, onClick: () -> Unit) {
+	val progress = program.airProgress()
+	Focusable(onClick = onClick, shape = RoundedCornerShape(12.dp), scale = 1.04f, outline = false, focusKey = focusKey) { focused ->
+		val background by animateColorAsState(
+			when {
+				focused -> Abyss.Accent
+				progress != null -> Abyss.GlassStrong
+				else -> Abyss.Glass
+			},
+			tween(140), label = "program",
+		)
+		val primary = if (focused) Abyss.OnLight else Abyss.Text
+		val secondary = if (focused) Abyss.OnLightDim else Abyss.TextDim
+		Column(Modifier.width(220.dp).background(background).padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+				T(
+					if (progress != null) "En ce moment" else airTime(program.startDate, null).orEmpty(),
+					style = Type.Caption,
+					color = secondary,
+					maxLines = 1,
+				)
+				// A red dot marks what is set to record
+				if (program.timerId != null || program.seriesTimerId != null) Icon(Icons.Rounded.FiberManualRecord, tint = Abyss.Heart, size = 10.dp)
+			}
+			T(program.name.orEmpty(), style = Type.BodyStrong, color = primary, maxLines = 1)
+			T(program.programLine() ?: program.endDate?.let { "jusqu'à " + it.clock() }.orEmpty(), style = Type.Label, color = secondary, maxLines = 1)
+			if (progress != null) Box(Modifier.fillMaxWidth().padding(top = 3.dp).height(3.dp).clip(Abyss.PillShape).background(if (focused) Color(0x33000000) else Abyss.ProgressTrack)) {
+				Box(Modifier.fillMaxWidth(progress).height(3.dp).background(if (focused) Abyss.OnLight else Abyss.Progress))
+			}
+		}
+	}
+}
+
+@Composable
+private fun TimerLine(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, detail: String, focusKey: String, onClick: () -> Unit) {
+	Focusable(onClick = onClick, shape = RoundedCornerShape(12.dp), scale = 1.01f, outline = false, focusKey = focusKey, modifier = Modifier.fillMaxWidth()) { focused ->
+		val background by animateColorAsState(if (focused) Abyss.Accent else Color.Transparent, tween(140), label = "timer")
+		Row(
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(14.dp),
+			modifier = Modifier.fillMaxWidth().background(background).padding(horizontal = 14.dp, vertical = 10.dp),
+		) {
+			Icon(icon, tint = if (focused) Abyss.OnLight else Abyss.Heart, size = 18.dp)
+			Column(Modifier.weight(1f)) {
+				T(title, style = Type.BodyStrong, color = if (focused) Abyss.OnLight else Abyss.Text, maxLines = 1)
+				if (detail.isNotEmpty()) T(detail, style = Type.Label, color = if (focused) Abyss.OnLightDim else Abyss.TextDim, maxLines = 1)
+			}
+		}
+	}
+}

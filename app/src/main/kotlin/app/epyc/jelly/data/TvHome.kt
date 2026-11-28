@@ -44,12 +44,20 @@ object DeepLink {
 	/** Set when the music notification was tapped: the app opens on what is playing. */
 	var openMusic by mutableStateOf(false)
 
+	/** Set by the link that opens live television. */
+	var openLiveTv by mutableStateOf(false)
+
 	fun uri(itemId: UUID, play: Boolean): Uri = "epycjelly://item/$itemId?play=${if (play) 1 else 0}".toUri()
 
 	fun handle(intent: Intent?) {
 		val data = intent?.data ?: return
 		if (data.scheme == "epycjelly" && data.host == "downloads") {
 			openDownloads = true
+			intent.data = null
+			return
+		}
+		if (data.scheme == "epycjelly" && data.host == "livetv") {
+			openLiveTv = true
 			intent.data = null
 			return
 		}

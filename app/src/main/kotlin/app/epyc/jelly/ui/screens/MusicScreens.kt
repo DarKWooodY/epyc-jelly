@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -455,6 +456,8 @@ fun NowPlayingScreen() {
 					},
 				)
 				// Offered only when the server has lyrics for this track
+				// Ends the music for good: the queue is emptied and the shortcut leaves the home screen
+				PillButton("Arrêter", icon = Icons.Rounded.Stop, focusKey = "np-stop", onClick = { Music.stop() })
 				if (!lyrics.isNullOrEmpty()) PillButton(
 					if (showLyrics) "File" else "Paroles",
 					icon = if (showLyrics) Icons.Rounded.QueueMusic else Icons.Rounded.Lyrics,

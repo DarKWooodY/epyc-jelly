@@ -42,6 +42,7 @@ sealed interface Screen {
 	data class Artist(val id: UUID) : Screen
 	data class MusicBrowse(val viewId: UUID, val title: String, val kind: String) : Screen
 	data object Music : Screen
+	data object LiveTv : Screen
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
@@ -106,7 +107,12 @@ class Navigator {
 			BaseItemKind.FOLDER,
 			BaseItemKind.PHOTO_ALBUM -> push(Screen.Grid(GridSource.Children(item)))
 			BaseItemKind.COLLECTION_FOLDER,
-			BaseItemKind.USER_VIEW -> push(Screen.Grid(GridSource.Library(item)))
+			BaseItemKind.USER_VIEW ->
+				if (item.collectionType == org.jellyfin.sdk.model.api.CollectionType.LIVETV) push(Screen.LiveTv) else push(Screen.Grid(GridSource.Library(item)))
+			// A channel has no page of its own: it plays. A programme leads to its channel.
+			BaseItemKind.TV_CHANNEL, BaseItemKind.LIVE_TV_CHANNEL -> play(item)
+			BaseItemKind.PROGRAM, BaseItemKind.TV_PROGRAM, BaseItemKind.LIVE_TV_PROGRAM ->
+				item.channelId?.let { push(Screen.Player(it, fromStart = true)) } ?: push(Screen.Details(item.id))
 			BaseItemKind.MUSIC_ALBUM -> push(Screen.Album(item.id))
 			BaseItemKind.AUDIO -> play(item)
 			else -> push(Screen.Details(item.id))

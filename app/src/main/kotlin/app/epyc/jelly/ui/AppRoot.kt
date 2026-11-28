@@ -151,6 +151,14 @@ private fun SignedIn() {
 		}
 	}
 
+	val showLiveTv = DeepLink.openLiveTv
+	LaunchedEffect(showLiveTv) {
+		if (showLiveTv) {
+			DeepLink.openLiveTv = false
+			if (nav.current.screen != Screen.LiveTv) nav.push(Screen.LiveTv)
+		}
+	}
+
 	// A download notification was tapped
 	val showDownloads = DeepLink.openDownloads
 	LaunchedEffect(showDownloads) {
@@ -186,6 +194,7 @@ private fun SignedIn() {
 						Screen.CastRemote -> app.epyc.jelly.ui.screens.CastRemoteScreen()
 						is Screen.Album -> app.epyc.jelly.ui.screens.AlbumScreen(screen.id)
 						Screen.Music -> app.epyc.jelly.ui.screens.NowPlayingScreen()
+					Screen.LiveTv -> app.epyc.jelly.ui.screens.LiveTvScreen()
 						is Screen.Artist -> app.epyc.jelly.ui.screens.ArtistScreen(screen.id)
 						is Screen.MusicBrowse -> app.epyc.jelly.ui.screens.MusicBrowseScreen(screen.viewId, screen.title, screen.kind)
 						is Screen.Grid -> GridScreen(screen.source)

@@ -268,7 +268,8 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 				PillButton(
 					text = view.name.orEmpty(),
 					onClick = {
-						if (selected != view.id) nav.push(Screen.Grid(GridSource.Library(view)))
+						if (view.collectionType == CollectionType.LIVETV) nav.push(Screen.LiveTv)
+						else if (selected != view.id) nav.push(Screen.Grid(GridSource.Library(view)))
 					},
 					focusKey = "tab-${view.id}",
 					prominent = selected == view.id,
@@ -300,7 +301,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			RoundIconButton(
 				icon = Icons.Rounded.MusicNote,
 				onClick = { nav.push(Screen.Music) },
-				tint = app.epyc.jelly.ui.components.JellyMark.Pink,
+				tint = if (app.epyc.jelly.data.Music.playing) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
 				focusKey = "tab-music",
 			)
 			Spacer(Modifier.width(gap))

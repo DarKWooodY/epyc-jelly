@@ -690,6 +690,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 					PlaybackStartInfo(
 						itemId = current.id,
 						mediaSourceId = source?.id,
+						liveStreamId = source?.liveStreamId,
 						playSessionId = playSessionId,
 						audioStreamIndex = audioIndex,
 						subtitleStreamIndex = subtitleIndex,
@@ -725,6 +726,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		val info = PlaybackProgressInfo(
 			itemId = current.id,
 			mediaSourceId = source?.id,
+			liveStreamId = source?.liveStreamId,
 			playSessionId = playSessionId,
 			audioStreamIndex = audioIndex,
 			subtitleStreamIndex = subtitleIndex,
@@ -757,6 +759,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 		val info = if (current != null && startReported) PlaybackStopInfo(
 			itemId = current.id,
 			mediaSourceId = source?.id,
+			liveStreamId = source?.liveStreamId,
 			playSessionId = playSessionId,
 			positionTicks = exo.currentPosition.msToTicks,
 			failed = false,
