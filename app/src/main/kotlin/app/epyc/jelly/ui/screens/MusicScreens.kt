@@ -509,7 +509,7 @@ fun NowPlayingScreen() {
 				modifier = Modifier.weight(1f).fillMaxHeight(),
 			) {
 				if (compact) item { controls(Modifier.fillMaxWidth().padding(bottom = 16.dp)) }
-				item { T("FILE DE LECTURE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)) }
+				item { T(str(R.string.queue_title), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 4.dp)) }
 				itemsIndexed(Music.queue, key = { place, queued -> "$place-${queued.id}" }) { place, queued ->
 					TrackLine(
 						number = (place + 1).toString(),

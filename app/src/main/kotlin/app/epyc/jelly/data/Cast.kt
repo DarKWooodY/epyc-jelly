@@ -181,7 +181,7 @@ object Cast {
 
 	private fun attach(started: CastSession) {
 		session = started
-		connectedTo = started.castDevice?.friendlyName ?: "Appareil Cast"
+		connectedTo = started.castDevice?.friendlyName ?: str(R.string.cast_device)
 	}
 
 	private fun detach() {

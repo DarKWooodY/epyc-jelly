@@ -747,7 +747,7 @@ private fun TrackPanel(
 		) {
 			// Look of the subtitles, changed on the spot: the picture behind shows the result
 			if (allowNone) {
-				run { T("APPARENCE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)) }
+				run { T(str(R.string.header_appearance), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, bottom = 2.dp)) }
 				run {
 					val sizes = Settings.subtitleSizeChoices
 					val at = sizes.indexOfFirst { it.value == Settings.subtitleSize }.coerceAtLeast(0)
@@ -773,7 +773,7 @@ private fun TrackPanel(
 				}
 				run { TrackRow(str(R.string.show_earlier_0_25_s), selected = false, autoFocus = false) { onShift(-250) } }
 				run { TrackRow(str(R.string.show_later_0_25_s), selected = false, autoFocus = false) { onShift(250) } }
-				run { T("LANGUE", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
+				run { T(str(R.string.header_language), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 2.dp)) }
 				if (onSearch != null) run { TrackRow(str(R.string.search_online), selected = false, autoFocus = false, onClick = onSearch) }
 			}
 			if (allowNone) run {
@@ -849,7 +849,7 @@ private fun SubtitleSearchPanel(controller: PlayerController, onDone: () -> Unit
 					found.providerName,
 					found.format?.uppercase(),
 					found.downloadCount?.takeIf { it > 0 }?.let { str(R.string.count_downloads, it) },
-					if (found.hearingImpaired == true) "malentendants" else null,
+					if (found.hearingImpaired == true) str(R.string.hearing_impaired_lower) else null,
 					if (found.forced == true) str(R.string.forced_2) else null,
 					if (found.machineTranslated == true || found.aiTranslated == true) str(R.string.machine_translation) else null,
 				).joinToString(" · ")
@@ -1009,12 +1009,12 @@ private fun PlaybackInfoPanel(controller: PlayerController) {
 				color = Abyss.TextDim,
 			)
 			if (transcode.reasons.isNotEmpty()) {
-				T("POURQUOI", style = Type.Caption, color = Abyss.TextFaint)
+				T(str(R.string.header_why), style = Type.Caption, color = Abyss.TextFaint)
 				transcode.reasons.forEach { T("•  $it") }
 			}
 		}
 
-		T("FICHIER", style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 4.dp))
+		T(str(R.string.header_file), style = Type.Caption, color = Abyss.TextFaint, modifier = Modifier.padding(top = 4.dp))
 		InfoLine(str(R.string.format), listOfNotNull(media?.container?.uppercase(), media?.bitrate?.let { "%.1f Mb/s".format(it / 1_000_000f) }).joinToString(" · "))
 		if (video != null) InfoLine(
 			str(R.string.picture),

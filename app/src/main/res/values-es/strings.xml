@@ -468,4 +468,11 @@
 	<string name="about_components_title">Componentes de código abierto</string>
 	<string name="about_warranty_title">Sin garantía</string>
 	<string name="about_warranty">Este programa se ofrece «tal cual», sin garantía de ningún tipo, en la medida permitida por la ley. Consulta la licencia para más detalles.</string>
+	<string name="queue_title">COLA DE REPRODUCCIÓN</string>
+	<string name="header_appearance">APARIENCIA</string>
+	<string name="header_language">IDIOMA</string>
+	<string name="header_why">POR QUÉ</string>
+	<string name="header_file">ARCHIVO</string>
+	<string name="cast_device">Dispositivo Cast</string>
+	<string name="hearing_impaired_lower">para sordos</string>
 </resources>

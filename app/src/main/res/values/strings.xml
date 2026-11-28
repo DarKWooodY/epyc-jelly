@@ -469,4 +469,11 @@
 	<string name="about_components_title">Open-source components</string>
 	<string name="about_warranty_title">No warranty</string>
 	<string name="about_warranty">This program is provided “as is”, without warranty of any kind, to the extent permitted by law. See the licence for details.</string>
+	<string name="queue_title">UP NEXT</string>
+	<string name="header_appearance">APPEARANCE</string>
+	<string name="header_language">LANGUAGE</string>
+	<string name="header_why">WHY</string>
+	<string name="header_file">FILE</string>
+	<string name="cast_device">Cast device</string>
+	<string name="hearing_impaired_lower">hearing impaired</string>
 </resources>

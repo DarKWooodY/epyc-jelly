@@ -468,4 +468,11 @@
 	<string name="about_components_title">Open-Source-Komponenten</string>
 	<string name="about_warranty_title">Keine Gewährleistung</string>
 	<string name="about_warranty">Dieses Programm wird „wie besehen“ ohne jegliche Gewährleistung bereitgestellt, soweit gesetzlich zulässig. Einzelheiten stehen in der Lizenz.</string>
+	<string name="queue_title">WARTESCHLANGE</string>
+	<string name="header_appearance">DARSTELLUNG</string>
+	<string name="header_language">SPRACHE</string>
+	<string name="header_why">WARUM</string>
+	<string name="header_file">DATEI</string>
+	<string name="cast_device">Cast-Gerät</string>
+	<string name="hearing_impaired_lower">für Hörgeschädigte</string>
 </resources>
