@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- Google Play icon (512x512, the store rounds the corners itself). Rebuild with design/build-assets.sh -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1A2B36"/>
+      <stop offset="0.55" stop-color="#0D0F16"/>
+      <stop offset="1" stop-color="#1A0B22"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FF4D8D" stop-opacity="0.5"/>
+      <stop offset="0.6" stop-color="#C2189B" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#C2189B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <circle cx="256" cy="268" r="230" fill="url(#glow)"/>
+  <image href="logo.png" x="36" y="26" width="440" height="440"/>
+</svg>

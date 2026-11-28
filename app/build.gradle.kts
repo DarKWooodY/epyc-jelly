@@ -26,9 +26,23 @@ android {
 		val defaultServer = localProperties.getProperty("epyc.defaultServer", "")
 		buildConfigField("String", "DEFAULT_SERVER", "\"$defaultServer\"")
 
-		// GitHub repository ("owner/name") whose releases feed the in-app updater; empty disables it
-		val updateRepo = providers.gradleProperty("epyc.updateRepo").getOrElse("")
-		buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+	}
+
+	// Two ways to hand the app out. "direct" is the APK people install themselves: it updates itself
+	// from the GitHub releases. "play" is for Google Play, whose rules forbid an app to update itself
+	// any other way than through the store: no updater, no permission to install packages.
+	flavorDimensions += "store"
+	productFlavors {
+		create("direct") {
+			dimension = "store"
+			// GitHub repository ("owner/name") whose releases feed the in-app updater; empty disables it
+			val updateRepo = providers.gradleProperty("epyc.updateRepo").getOrElse("")
+			buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
+		}
+		create("play") {
+			dimension = "store"
+			buildConfigField("String", "UPDATE_REPO", "\"\"")
+		}
 	}
 
 	buildFeatures {
@@ -50,6 +64,15 @@ android {
 			keyAlias = localProperties.getProperty("epyc.keyAlias")
 			keyPassword = localProperties.getProperty("epyc.keyPassword")
 		}
+		// Upload key for Google Play, a different one on purpose: epyc.playKeystore, epyc.playKeystorePassword,
+		// epyc.playKeyAlias, epyc.playKeyPassword
+		val playKeystore = localProperties.getProperty("epyc.playKeystore")
+		if (playKeystore != null) create("play") {
+			storeFile = file(playKeystore)
+			storePassword = localProperties.getProperty("epyc.playKeystorePassword")
+			keyAlias = localProperties.getProperty("epyc.playKeyAlias")
+			keyPassword = localProperties.getProperty("epyc.playKeyPassword")
+		}
 	}
 
 	buildTypes {
@@ -61,6 +84,8 @@ android {
 			ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
 			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 			signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+			// The Play bundle is signed with its own upload key once there is one
+			productFlavors.getByName("play").signingConfig = signingConfigs.findByName("play")
 		}
 	}
 
@@ -109,9 +134,18 @@ dependencies {
 
 // `gradlew dist` builds the release APK and drops it in dist/ named after its version
 tasks.register<Copy>("dist") {
-	dependsOn("assembleRelease")
+	dependsOn("assembleDirectRelease")
 	val version = android.defaultConfig.versionName
-	from(layout.buildDirectory.file("outputs/apk/release/app-release.apk"))
+	from(layout.buildDirectory.file("outputs/apk/direct/release/app-direct-release.apk"))
 	into(rootProject.layout.projectDirectory.dir("dist"))
 	rename { "EPYC-Jelly-$version.apk" }
+}
+
+// `gradlew distPlay` builds the bundle to upload to Google Play and drops it in dist/
+tasks.register<Copy>("distPlay") {
+	dependsOn("bundlePlayRelease")
+	val version = android.defaultConfig.versionName
+	from(layout.buildDirectory.file("outputs/bundle/playRelease/app-play-release.aab"))
+	into(rootProject.layout.projectDirectory.dir("dist"))
+	rename { "EPYC-Jelly-$version-play.aab" }
 }
