@@ -220,9 +220,9 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	}
 	val next = controller.nextEpisode
 	val outro = controller.segments.firstOrNull { it.type == MediaSegmentType.OUTRO }
-	val nearEnd = duration > 0 && next != null && (
-		position >= duration - 30_000 || (outro != null && position >= outro.startTicks.ticksToMs)
-	)
+	// The next episode is announced for the last thirty seconds only: from the start of long credits
+	// the card stayed in the way for minutes
+	val nearEnd = duration > 0 && next != null && position >= duration - 30_000
 
 	// A channel plays with no beginning and no end: no timeline, and the arrows change channel
 	val live = controller.item?.type == BaseItemKind.TV_CHANNEL || controller.item?.type == BaseItemKind.LIVE_TV_CHANNEL
