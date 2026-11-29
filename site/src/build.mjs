@@ -265,11 +265,12 @@ function page(lang) {
 <div class="pin">
 <div>
 <p class="eyebrow reveal">${esc(t.screensEyebrow)}</p>
-<div class="steps">${t.steps.map(([h, p], i) => `<div class="step${i === 0 ? " on" : ""}"><h2 class="h2" style="font-size:clamp(30px,4vw,48px)">${esc(h)}</h2><p>${esc(p)}</p></div>`).join("")}</div>
+<p class="count" aria-hidden="true"><b>01</b> / 0${t.steps.length}</p>
+<div class="steps">${t.steps.map(([h, p], i) => `<div class="step${i === 0 ? " on" : ""}"><h2 class="h2" style="font-size:clamp(32px,4vw,56px)">${esc(h)}</h2><p>${esc(p)}</p></div>`).join("")}</div>
 <div class="dots" aria-hidden="true">${t.steps.map((_, i) => `<i${i === 0 ? ' class="on"' : ""}></i>`).join("")}</div>
 </div>
 <div class="devices" data-step="0">
-<div class="device d-tv"><img src="${img("tv-02-details-800")}" srcset="${img("tv-02-details-800")} 800w, ${img("tv-02-details")} 1600w" sizes="(max-width: 860px) 90vw, 60vw" width="1600" height="900" loading="lazy" alt="${esc(t.shotsAlt[0])}"></div>
+<div class="device d-tv"><img src="${img("tv-02-details")}" srcset="${img("tv-02-details-800")} 800w, ${img("tv-02-details")} 1600w" sizes="(max-width: 860px) 90vw, 66vw" width="1600" height="900" loading="lazy" alt="${esc(t.shotsAlt[0])}"></div>
 <div class="device d-tab"><img src="${img("tablet-01-home")}" width="1200" height="900" loading="lazy" alt="${esc(t.shotsAlt[1])}"></div>
 <div class="device d-phone"><img src="${img("phone-01-home")}" width="540" height="1170" loading="lazy" alt="${esc(t.shotsAlt[2])}"></div>
 </div>

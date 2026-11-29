@@ -18,6 +18,7 @@
 	const dots = story ? $$(".dots i", story) : [];
 	const words = $$(".statement .w");
 	const statement = document.querySelector(".statement");
+	const count = document.querySelector(".screens .count b");
 	let ticking = false;
 
 	function frame() {
@@ -40,6 +41,7 @@
 				devices.dataset.step = step;
 				steps.forEach((s, i) => s.classList.toggle("on", i === step));
 				dots.forEach((d, i) => d.classList.toggle("on", i === step));
+					if (count) count.textContent = "0" + (step + 1);
 			}
 		}
 

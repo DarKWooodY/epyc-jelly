@@ -187,6 +187,9 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	private var playSessionId: String? = null
 	private var currentUrl: String? = null
 	private var startReported = false
+
+	/** Set once playing the file as is has failed: from then on the server converts it. */
+	private var directFailed = false
 	private var progressJob: Job? = null
 
 	/** True when a SyncPlay group drives this playback: the controls then ask the group instead of acting. */
@@ -221,6 +224,23 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 			override fun onTracksChanged(tracks: Tracks) = applyTrackSelection()
 
 			override fun onPlayerError(playbackError: PlaybackException) {
+				// A file the device could not play as is gets one more try, converted by the server
+				val target = item
+				if (!live && !offline && !transcoding && !directFailed && target != null) {
+					directFailed = true
+					val position = exo.currentPosition
+					loading = true
+					currentUrl = null
+					scope.launch {
+						try {
+							prepare(target, position, audioIndex, subtitleIndex ?: -1, keepDefaults = false)
+						} catch (err: Exception) {
+							loading = false
+							error = str(R.string.playback_failed_code, playbackError.errorCodeName)
+						}
+					}
+					return
+				}
 				loading = false
 				error = if (live) str(R.string.this_channel_is_not_answering_right_now) else str(R.string.playback_failed_code, playbackError.errorCodeName)
 			}
@@ -242,6 +262,7 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 	/** @param syncStartMs position imposed by a SyncPlay group; playback then waits for its signal. */
 	fun start(itemId: UUID, fromStart: Boolean, syncStartMs: Long? = null) {
 		syncMode = syncStartMs != null
+		directFailed = false
 		// A film starts: the music steps aside
 		app.epyc.jelly.data.Music.pause()
 		val downloaded = if (syncStartMs == null) app.epyc.jelly.data.Downloads.playable(itemId) else null
@@ -362,11 +383,11 @@ class PlayerController(context: Context, private val scope: CoroutineScope) : Sy
 				mediaSourceId = source?.id,
 				audioStreamIndex = audio,
 				subtitleStreamIndex = subtitle,
-				enableDirectPlay = true,
+				enableDirectPlay = !directFailed,
 				enableDirectStream = true,
 				enableTranscoding = true,
 				allowVideoStreamCopy = true,
-				allowAudioStreamCopy = true,
+				allowAudioStreamCopy = !directFailed,
 				autoOpenLiveStream = true,
 			),
 		).content

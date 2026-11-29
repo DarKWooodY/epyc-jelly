@@ -45,6 +45,13 @@ private val supportedAudioCodecs = arrayOf(
 	Codec.Audio.VORBIS,
 )
 
+private val mp4UnsafeAudioCodecs = setOf(
+	Codec.Audio.TRUEHD,
+	Codec.Audio.MLP,
+	Codec.Audio.DTS,
+	Codec.Audio.DCA,
+)
+
 private val hlsMpegTsAudioCodecs = arrayOf(
 	Codec.Audio.AAC,
 	Codec.Audio.AC3,
@@ -174,6 +181,33 @@ fun createDeviceProfile(
 	}
 
 	/// Direct play profiles
+	val videoDirectCodecs = arrayOf(
+		Codec.Video.AV1,
+		Codec.Video.H264,
+		Codec.Video.HEVC,
+		Codec.Video.MPEG,
+		Codec.Video.MPEG2VIDEO,
+		Codec.Video.VC1,
+		Codec.Video.VP8,
+		Codec.Video.VP9,
+	)
+
+	// MP4 family: lossless TrueHD and DTS-HD tracks muxed in MP4 are read badly by the player
+	// (distorted sound, errors after a minute, crashes), the server converts the audio instead
+	directPlayProfile {
+		type = DlnaProfileType.VIDEO
+
+		container(
+			Codec.Container.M4V,
+			Codec.Container.MOV,
+			Codec.Container.MP4,
+		)
+
+		videoCodec(*videoDirectCodecs)
+
+		audioCodec(*allowedAudioCodecs.filterNot { it in mp4UnsafeAudioCodecs }.toTypedArray())
+	}
+
 	// Video
 	directPlayProfile {
 		type = DlnaProfileType.VIDEO
@@ -181,10 +215,7 @@ fun createDeviceProfile(
 		container(
 			Codec.Container.ASF,
 			Codec.Container.HLS,
-			Codec.Container.M4V,
 			Codec.Container.MKV,
-			Codec.Container.MOV,
-			Codec.Container.MP4,
 			Codec.Container.OGM,
 			Codec.Container.OGV,
 			Codec.Container.TS,
@@ -194,16 +225,7 @@ fun createDeviceProfile(
 			Codec.Container.XVID,
 		)
 
-		videoCodec(
-			Codec.Video.AV1,
-			Codec.Video.H264,
-			Codec.Video.HEVC,
-			Codec.Video.MPEG,
-			Codec.Video.MPEG2VIDEO,
-			Codec.Video.VC1,
-			Codec.Video.VP8,
-			Codec.Video.VP9,
-		)
+		videoCodec(*videoDirectCodecs)
 
 		audioCodec(*allowedAudioCodecs)
 	}
