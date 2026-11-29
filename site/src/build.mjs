@@ -13,6 +13,56 @@ const KOFI = "https://ko-fi.com/dodoepycapps";
 // The privacy policy lives on the site, one page per language (the address given to Google Play)
 const PRIVACY_EN = "/privacy/";
 const PRIVACY_FR = "/fr/confidentialite/";
+const LEGAL_EN = "/legal/";
+const LEGAL_FR = "/fr/mentions-legales/";
+
+// Google Analytics 4 measurement id ("G-XXXXXXXXXX"). Empty: no measurement, no banner, no cookie.
+// Once set, the script loads only after the visitor accepts in the consent banner.
+const GA_ID = "";
+
+// Publisher of the site, shown in the legal notice (LCEN, art. 6). Fill in before publishing.
+const PUBLISHER = {
+	name: "",      // first and last name, or the company name
+	status: "",    // e.g. "Entrepreneur individuel — SIRET 123 456 789 00012" (leave empty for a private person)
+	address: "",   // postal address
+	email: "",     // contact address
+	director: "",  // publication director (usually the same person)
+};
+// Host of the site (o2switch.fr, homepage and terms of sale, checked 29 Nov 2026)
+const HOST = "o2switch, SAS au capital de 100 000 €, RCS Clermont-Ferrand, SIRET 510 909 807 00032 — Chemin des Pardiaux, 63000 Clermont-Ferrand, France — 04 44 44 60 40 — www.o2switch.fr";
+const missing = Object.entries(PUBLISHER).filter(([k, v]) => !v && k !== "status").map(([k]) => k);
+if (missing.length) console.warn("⚠ Legal notice incomplete, fill PUBLISHER in build.mjs:", missing.join(", "));
+
+const common = readFileSync(join(here, "common.js"), "utf8")
+	.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
+
+const globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>';
+const chev = '<svg class="chev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 4.5 3 3 3-3"/></svg>';
+const LANG_NAMES = { en: ["English", "EN"], fr: ["Français", "FR"] };
+
+/** Language menu of a page whose versions live at urls = { en, fr }. */
+function langMenu(lang, urls) {
+	const label = lang === "en" ? "Language" : "Langue";
+	return `<details class="langs"><summary aria-label="${label}">${globe}${LANG_NAMES[lang][1]}${chev}</summary><ul>${Object.keys(urls).map((l) =>
+		`<li><a href="${urls[l]}" hreflang="${l}" lang="${l}" data-lang="${l}"${l === lang ? ' aria-current="page"' : ""}>${LANG_NAMES[l][0]}<small>${LANG_NAMES[l][1]}</small></a></li>`).join("")}</ul></details>`;
+}
+
+/**
+ * Sends a first-time visitor to the version in the language of their system, before anything is drawn.
+ * A language picked in the menu wins over it; search engine robots are never moved.
+ */
+function autoLang(lang, urls) {
+	return `<script>(function(){try{var u=${JSON.stringify(urls)};if(/bot|crawl|spider|slurp|lighthouse|preview/i.test(navigator.userAgent))return;var w=localStorage.getItem("lang");if(!w){var l=navigator.languages||[navigator.language||""];for(var i=0;i<l.length;i++){var c=String(l[i]).slice(0,2).toLowerCase();if(u[c]){w=c;break}}}if(w&&w!=="${lang}"&&u[w])location.replace(u[w]+location.hash)}catch(e){}})()</script>`;
+}
+
+/** Consent banner, only when Google Analytics is set up. */
+function consent(lang) {
+	if (!GA_ID) return "";
+	const privacy = lang === "en" ? PRIVACY_EN : PRIVACY_FR;
+	return lang === "en"
+		? `<div class="consent" data-ga="${GA_ID}" role="dialog" aria-label="Cookies" hidden><p>We would like to measure how many people visit this site with Google Analytics, which sets cookies. Nothing is loaded unless you agree. <a href="${privacy}">Learn more</a></p><div class="row"><button type="button" data-no>Refuse</button><button type="button" data-ok>Accept</button></div></div>`
+		: `<div class="consent" data-ga="${GA_ID}" role="dialog" aria-label="Cookies" hidden><p>Nous aimerions mesurer la fréquentation du site avec Google Analytics, qui dépose des cookies. Rien n'est chargé sans ton accord. <a href="${privacy}">En savoir plus</a></p><div class="row"><button type="button" data-no>Refuser</button><button type="button" data-ok>Accepter</button></div></div>`;
+}
 
 const css = readFileSync(join(here, "style.css"), "utf8")
 	.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};:,>])\s*/g, "$1").replace(/;}/g, "}").trim();
@@ -92,7 +142,7 @@ const T = {
 		kofi: "Support us on Ko-fi",
 		credits: "Pictures show open movies by Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
 		disclaimer: "EPYC Jelly is an independent project, not affiliated with the Jellyfin project, which it thanks for its free and open server. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.",
-		footerLinks: [[PRIVACY_EN, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
+		footerLinks: [[LEGAL_EN, "Legal notice"], [PRIVACY_EN, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
 		hint: ["Version française", "Close"],
 	},
 	fr: {
@@ -158,7 +208,7 @@ const T = {
 		kofi: "Nous soutenir sur Ko-fi",
 		credits: "Les images montrent des films libres du Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
 		disclaimer: "EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin, qu'il remercie pour son serveur libre et ouvert. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.",
-		footerLinks: [[PRIVACY_FR, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
+		footerLinks: [[LEGAL_FR, "Mentions légales"], [PRIVACY_FR, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
 		hint: ["English version", "Fermer"],
 	},
 };
@@ -210,6 +260,7 @@ function page(lang) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${autoLang(lang, { en: T.en.path, fr: T.fr.path })}
 <title>${esc(t.title)}</title>
 <meta name="description" content="${esc(t.description)}">
 <link rel="canonical" href="${url}">
@@ -241,7 +292,7 @@ function page(lang) {
 <div class="wrap">
 <a class="brand" href="${t.path}" aria-label="EPYC Jelly"><img src="/assets/img/logo.webp" width="28" height="28" alt=""><span>EPYC <b>Jelly</b></span></a>
 <ul>${t.nav.map(([h, l]) => `<li><a href="${h}">${esc(l)}</a></li>`).join("")}</ul>
-<a class="lang" href="${o.path}" hreflang="${other}" lang="${other}">${esc(t.otherLang)}</a>
+${langMenu(lang, { en: T.en.path, fr: T.fr.path })}
 <a class="btn btn-jelly btn-sm" href="${APK}">${esc(t.download)}</a>
 </div>
 </header>
@@ -333,11 +384,12 @@ ${t.tiles.map(([span, h, p, s, alt, kind], i) => `<article class="tile ${span} r
 <div class="wrap">
 <p>${esc(t.credits)}</p>
 <p>${esc(t.disclaimer)}</p>
-<nav>${t.footerLinks.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join("")}<a href="${o.path}" hreflang="${other}" lang="${other}">${esc(t.otherLang)}</a><span style="margin-left:auto">© ${new Date().getFullYear()} EPYC Jelly</span></nav>
+<nav>${t.footerLinks.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join("")}<a href="${o.path}" hreflang="${other}" lang="${other}" data-lang="${other}">${esc(t.otherLang)}</a>${GA_ID ? `<a href="#" data-cookies>Cookies</a>` : ""}<span style="margin-left:auto">© ${new Date().getFullYear()} EPYC Jelly</span></nav>
 </div>
 </footer>
-<div class="hint" data-lang="${other}" lang="${other}"><a href="${o.path}" hreflang="${other}">${esc(t.hint[0])} →</a><button type="button" aria-label="${esc(t.hint[1])}">×</button></div>
-<script>${js}</script>
+${consent(lang)}
+<script>${js}
+${common}</script>
 </body>
 </html>
 `;
@@ -366,39 +418,95 @@ function mdToHtml(text) {
 	if (list) html.push("</ul>");
 	return html.join("\n");
 }
-function privacyPage(lang, body) {
+function textPage(lang, urls, title, description, body) {
 	const t = T[lang];
-	const self = lang === "en" ? PRIVACY_EN : PRIVACY_FR;
-	const title = lang === "en" ? "Privacy policy — EPYC Jelly" : "Politique de confidentialité — EPYC Jelly";
+	const self = urls[lang];
 	return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
-<meta name="description" content="${esc(lang === "en" ? "EPYC Jelly has no ads, no trackers and no analytics: what the app does with your data." : "EPYC Jelly n'a ni pub, ni traqueur, ni statistiques : ce que l'application fait de tes données.")}">
+${autoLang(lang, urls)}
+<title>${esc(title)} — EPYC Jelly</title>
+<meta name="description" content="${esc(description)}">
 <link rel="canonical" href="${SITE + self}">
-<link rel="alternate" hreflang="en" href="${SITE + PRIVACY_EN}">
-<link rel="alternate" hreflang="fr" href="${SITE + PRIVACY_FR}">
-<link rel="icon" href="/favicon.png">
+<link rel="alternate" hreflang="en" href="${SITE + urls.en}">
+<link rel="alternate" hreflang="fr" href="${SITE + urls.fr}">
+<link rel="icon" type="image/png" href="/favicon.png">
 <meta name="theme-color" content="#111111">
 <style>${css}
-.policy{background:var(--text);color:var(--graphite);padding:64px 0 96px}.policy .wrap{max-width:760px}.policy h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin-bottom:12px}.policy h2{font-size:24px;margin:40px 0 10px}.policy p,.policy li{color:#424245;margin-top:12px}.policy ul{padding-left:20px}.policy strong{color:var(--graphite)}</style>
+.policy{background:var(--text);color:var(--graphite);padding:64px 0 96px}.policy .wrap{max-width:760px}.policy h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin-bottom:12px}.policy h2{font-size:24px;margin:40px 0 10px}.policy p,.policy li{color:#424245;margin-top:12px}.policy ul{padding-left:20px}.policy strong{color:var(--graphite)}.policy a{color:#0066cc}.policy a:hover{text-decoration:underline}</style>
 </head>
 <body>
 <header class="nav">
 <div class="wrap">
-<a class="brand" href="${t.path}" aria-label="EPYC Jelly"><img src="/assets/img/logo.webp" width="28" height="28" alt=""><span>EPYC <b>Jelly</b></span></a>
-<a class="lang" style="margin-left:auto" href="${lang === "en" ? PRIVACY_FR : PRIVACY_EN}" hreflang="${lang === "en" ? "fr" : "en"}">${esc(t.otherLang)}</a>
+<a class="brand" href="${t.path}" aria-label="EPYC Jelly"><img src="/assets/img/logo.webp" width="38" height="38" alt=""><span>EPYC <b>Jelly</b></span></a>
+<span style="margin-left:auto"></span>
+${langMenu(lang, urls)}
 </div>
 </header>
 <main class="policy"><div class="wrap">
-${mdToHtml(body)}
+${body}
 </div></main>
+<footer>
+<div class="wrap">
+<nav>${t.footerLinks.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join("")}${GA_ID ? `<a href="#" data-cookies>Cookies</a>` : ""}<span style="margin-left:auto">© ${new Date().getFullYear()} EPYC Jelly</span></nav>
+</div>
+</footer>
+${consent(lang)}
+<script>${common}</script>
 </body>
 </html>
 `;
 }
+const PRIVACY_URLS = { en: PRIVACY_EN, fr: PRIVACY_FR };
+const LEGAL_URLS = { en: LEGAL_EN, fr: LEGAL_FR };
+const privacyPage = (lang, body) => textPage(lang, PRIVACY_URLS,
+	lang === "en" ? "Privacy policy" : "Politique de confidentialité",
+	lang === "en" ? "EPYC Jelly has no ads, no trackers and no analytics: what the app and this site do with your data." : "EPYC Jelly n'a ni pub, ni traqueur, ni statistiques : ce que l'application et ce site font de tes données.",
+	mdToHtml(body));
+
+// Legal notice (LCEN, art. 6-III)
+const p = (v, fallback) => esc(v || fallback);
+const legal = {
+	fr: `<h1>Mentions légales</h1>
+<h2>Éditeur du site</h2>
+<p>${p(PUBLISHER.name, "[nom à compléter]")}${PUBLISHER.status ? "<br>" + esc(PUBLISHER.status) : ""}<br>${p(PUBLISHER.address, "[adresse à compléter]")}<br>Contact : ${PUBLISHER.email ? `<a href="mailto:${esc(PUBLISHER.email)}">${esc(PUBLISHER.email)}</a>` : "[e-mail à compléter]"}</p>
+<p>Directeur de la publication : ${p(PUBLISHER.director || PUBLISHER.name, "[à compléter]")}</p>
+<h2>Hébergeur</h2>
+<p>${esc(HOST)}</p>
+<h2>Propriété intellectuelle</h2>
+<p>Le code de l'application EPYC Jelly est publié sous licence GPL-3.0 sur <a href="${GITHUB}">GitHub</a>. Les textes, le logo et les visuels du site appartiennent à leur éditeur, sauf mention contraire.</p>
+<p>Les images d'exemple montrent des films libres de Blender Studio, © Blender Foundation, sous licence CC BY (studio.blender.org).</p>
+<p>EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.</p>
+<h2>Données personnelles et cookies</h2>
+<p>Le site ne demande aucune donnée personnelle et ne dépose aucun cookie publicitaire. La langue que tu choisis dans le menu est gardée dans ton navigateur (stockage local), uniquement pour t'afficher la bonne version : ce réglage ne quitte pas ton appareil.</p>
+${GA_ID ? `<p>Avec ton accord seulement, le site mesure sa fréquentation avec Google Analytics (Google Ireland Ltd), qui dépose des cookies et peut transférer des données vers les États-Unis. Ton choix est gardé six mois ; tu peux le changer à tout moment avec le lien « Cookies » en bas de page.</p>` : `<p>Le site n'utilise aucun outil de mesure d'audience.</p>`}
+<p>L'hébergeur conserve des journaux techniques (adresse IP, page demandée, date) pour la sécurité du service. Pour l'application elle-même, voir la <a href="${PRIVACY_FR}">politique de confidentialité</a>. Pour exercer tes droits (accès, rectification, effacement) : l'adresse de contact ci-dessus. Tu peux aussi saisir la CNIL (cnil.fr).</p>
+<h2>Liens</h2>
+<p>Le site renvoie vers GitHub (téléchargement et code source) et Ko-fi (dons). Ces services ont leurs propres conditions et politiques de confidentialité.</p>`,
+	en: `<h1>Legal notice</h1>
+<h2>Publisher</h2>
+<p>${p(PUBLISHER.name, "[name to fill in]")}${PUBLISHER.status ? "<br>" + esc(PUBLISHER.status) : ""}<br>${p(PUBLISHER.address, "[address to fill in]")}<br>Contact: ${PUBLISHER.email ? `<a href="mailto:${esc(PUBLISHER.email)}">${esc(PUBLISHER.email)}</a>` : "[email to fill in]"}</p>
+<p>Publication director: ${p(PUBLISHER.director || PUBLISHER.name, "[to fill in]")}</p>
+<h2>Host</h2>
+<p>${esc(HOST)}</p>
+<h2>Intellectual property</h2>
+<p>The code of the EPYC Jelly app is published under the GPL-3.0 licence on <a href="${GITHUB}">GitHub</a>. The texts, logo and pictures of this site belong to its publisher unless stated otherwise.</p>
+<p>Example pictures show open movies by Blender Studio, © Blender Foundation, under the CC BY licence (studio.blender.org).</p>
+<p>EPYC Jelly is an independent project, not affiliated with the Jellyfin project. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.</p>
+<h2>Personal data and cookies</h2>
+<p>This site asks for no personal data and sets no advertising cookie. The language you pick in the menu is kept in your browser (local storage), only to show you the right version: it never leaves your device.</p>
+${GA_ID ? `<p>Only with your consent, the site measures its audience with Google Analytics (Google Ireland Ltd), which sets cookies and may transfer data to the United States. Your choice is kept six months; change it any time with the "Cookies" link at the bottom of the page.</p>` : `<p>This site uses no audience measurement.</p>`}
+<p>The host keeps technical logs (IP address, page requested, date) for the security of the service. For the app itself, see the <a href="${PRIVACY_EN}">privacy policy</a>. To exercise your rights (access, correction, deletion): the contact address above. You may also complain to the CNIL (cnil.fr), the French data protection authority.</p>
+<h2>Links</h2>
+<p>This site links to GitHub (download and source code) and Ko-fi (donations). These services have their own terms and privacy policies.</p>`,
+};
+mkdirSync(join(out, "legal"), { recursive: true });
+mkdirSync(join(out, "fr", "mentions-legales"), { recursive: true });
+writeFileSync(join(out, "legal", "index.html"), textPage("en", LEGAL_URLS, "Legal notice", "Publisher, host, intellectual property, personal data and cookies of epycjelly.com.", legal.en));
+writeFileSync(join(out, "fr", "mentions-legales", "index.html"), textPage("fr", LEGAL_URLS, "Mentions légales", "Éditeur, hébergeur, propriété intellectuelle, données personnelles et cookies d'epycjelly.com.", legal.fr));
+
 mkdirSync(join(out, "privacy"), { recursive: true });
 mkdirSync(join(out, "fr", "confidentialite"), { recursive: true });
 writeFileSync(join(out, "privacy", "index.html"), privacyPage("en", mdEn));
@@ -411,6 +519,8 @@ ${["en", "fr"].map((l) => `<url><loc>${SITE + T[l].path}</loc><lastmod>${today}<
 <xhtml:link rel="alternate" hreflang="en" href="${SITE}/"/><xhtml:link rel="alternate" hreflang="fr" href="${SITE}/fr/"/><xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/"/></url>`).join("\n")}
 <url><loc>${SITE}/privacy/</loc><lastmod>${today}</lastmod></url>
 <url><loc>${SITE}/fr/confidentialite/</loc><lastmod>${today}</lastmod></url>
+<url><loc>${SITE}/legal/</loc><lastmod>${today}</lastmod></url>
+<url><loc>${SITE}/fr/mentions-legales/</loc><lastmod>${today}</lastmod></url>
 </urlset>
 `);
 writeFileSync(join(out, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);

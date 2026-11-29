@@ -109,11 +109,4 @@
 		});
 	}
 
-	// Offer the other language once, without moving anyone by force
-	const hint = document.querySelector(".hint");
-	if (hint && !localStorage.getItem("lang-hint")) {
-		const want = (navigator.language || "").slice(0, 2);
-		if (want && want === hint.dataset.lang) setTimeout(() => hint.classList.add("show"), 1800);
-		hint.querySelector("button").addEventListener("click", () => { hint.classList.remove("show"); localStorage.setItem("lang-hint", "1"); });
-	}
 })();

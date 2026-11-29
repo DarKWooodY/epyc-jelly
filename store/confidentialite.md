@@ -1,6 +1,6 @@
 # Politique de confidentialité — EPYC Jelly
 
-Dernière mise à jour : 28 novembre 2026
+Dernière mise à jour : 29 novembre 2026
 
 EPYC Jelly est un lecteur pour serveur Jellyfin. Il ne contient ni publicité, ni traqueur, ni outil de statistiques. Son développeur ne reçoit aucune donnée.
 
@@ -17,6 +17,10 @@ EPYC Jelly est un lecteur pour serveur Jellyfin. Il ne contient ni publicité, n
 **Regarder ensemble et invitations.** Ces fonctions passent par ton serveur Jellyfin.
 
 **Sous-titres en ligne.** La recherche est faite par ton serveur, auprès des fournisseurs qui y sont configurés. L'application ne contacte pas ces fournisseurs.
+
+## Le site epycjelly.com
+
+Le site ne demande aucune donnée et ne dépose aucun cookie publicitaire. La langue choisie dans son menu est gardée dans ton navigateur, sans quitter ton appareil. Une mesure d'audience (Google Analytics) peut y être utilisée : elle ne se charge qu'après ton accord dans le bandeau prévu, et ce choix se change à tout moment par le lien « Cookies » en bas de page. L'hébergeur (o2switch) conserve des journaux techniques pour la sécurité du service.
 
 ## Services tiers
 
@@ -43,7 +47,7 @@ Pour toute question : l'adresse e-mail indiquée sur la fiche de l'application.
 
 # Privacy policy — EPYC Jelly
 
-Last updated: 28 November 2026
+Last updated: 29 November 2026
 
 EPYC Jelly is a player for Jellyfin servers. It has no ads, no trackers and no analytics. Its developer receives no data.
 
@@ -56,6 +60,8 @@ EPYC Jelly is a player for Jellyfin servers. It has no ads, no trackers and no a
 **Downloads.** Downloaded titles stay in the app's private storage on your device and are removed with it.
 
 **Third parties.** Casting to a TV goes through Google Play services on your device, under Google's privacy rules; nothing is sent unless you cast. The version installed outside of Google Play asks GitHub whether an update exists, which shows GitHub the IP address of the device; the Google Play version does not.
+
+**The epycjelly.com website.** It asks for no data and sets no advertising cookie. The language picked in its menu stays in your browser. Audience measurement (Google Analytics) may be used there, loaded only after you agree in the banner; change that choice any time with the "Cookies" link at the bottom of the page. The host (o2switch) keeps technical logs for the security of the service.
 
 **What the developer receives.** Nothing. The app talks to no server owned by the developer.
 
