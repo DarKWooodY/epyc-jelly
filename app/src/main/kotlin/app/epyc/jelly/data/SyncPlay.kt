@@ -122,10 +122,20 @@ object SyncPlay {
 		}
 	}
 
-	/** Joins the group an invitation was about. False when it is gone. */
-	suspend fun accept(invitation: Invite): Boolean {
-		val wanted = groups().firstOrNull { it.groupName == invitation.groupName } ?: return false
-		return runCatching { join(wanted.groupId) }.isSuccess
+	/**
+	 * Joins the group an invitation was about and says how it went. Runs in this object's scope:
+	 * the invitation dialog closes at once, and its own scope would cancel the join half way.
+	 */
+	fun accept(invitation: Invite) {
+		invite = null
+		scope.launch {
+			val wanted = groups().firstOrNull { it.groupName == invitation.groupName }
+			notice = when {
+				wanted == null -> str(R.string.this_group_no_longer_exists)
+				runCatching { join(wanted.groupId) }.isSuccess -> str(R.string.you_joined, invitation.groupName)
+				else -> str(R.string.could_not_join_the_group)
+			}
+		}
 	}
 
 	private fun onMessage(command: org.jellyfin.sdk.model.api.GeneralCommand) {

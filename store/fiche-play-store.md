@@ -248,7 +248,8 @@ L'anglais est la langue par défaut de la fiche. Le français, l'espagnol et l'a
 | Tags | Lecteur multimédia, streaming personnel |
 | Adresse e-mail de contact | l'adresse du compte développeur (elle est publique) |
 | Site web | l'adresse du dépôt GitHub |
-| Politique de confidentialité | l'adresse publique de `store/confidentialite.md` |
+| Politique de confidentialité | https://epycjelly.com/privacy/ (FR : https://epycjelly.com/fr/confidentialite/) |
+| Site Web | https://epycjelly.com |
 | Prix | Gratuit |
 | Publicités | Non |
 | Achats intégrés | Non |

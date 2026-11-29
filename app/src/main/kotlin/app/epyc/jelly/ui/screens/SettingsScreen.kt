@@ -653,18 +653,11 @@ fun SyncPlayPanel() {
 @Composable
 fun SyncInvite() {
 	val invite = app.epyc.jelly.data.SyncPlay.invite ?: return
-	val scope = rememberCoroutineScope()
 	OptionsDialog(
 		title = str(R.string.watch_together),
 		subtitle = str(R.string.invitation_to_group, invite.groupName),
 		options = listOf(
-			Option(str(R.string.join), Icons.Rounded.Groups) {
-				app.epyc.jelly.data.SyncPlay.invite = null
-				scope.launch {
-					val joined = app.epyc.jelly.data.SyncPlay.accept(invite)
-					app.epyc.jelly.data.SyncPlay.notice = if (joined) str(R.string.you_joined, invite.groupName) else str(R.string.this_group_no_longer_exists)
-				}
-			},
+			Option(str(R.string.join), Icons.Rounded.Groups) { app.epyc.jelly.data.SyncPlay.accept(invite) },
 			Option(str(R.string.later), Icons.Rounded.Schedule) { app.epyc.jelly.data.SyncPlay.invite = null },
 		),
 		onDismiss = { app.epyc.jelly.data.SyncPlay.invite = null },

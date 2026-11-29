@@ -41,6 +41,11 @@ private val supportedAudioCodecs = arrayOf(
 	Codec.Audio.PCM_S16LE,
 	Codec.Audio.PCM_S20LE,
 	Codec.Audio.PCM_S24LE,
+	Codec.Audio.PCM_S32LE,
+	Codec.Audio.PCM_S16BE,
+	Codec.Audio.PCM_S24BE,
+	Codec.Audio.PCM_F32LE,
+	Codec.Audio.PCM_U8,
 	Codec.Audio.TRUEHD,
 	Codec.Audio.VORBIS,
 )
@@ -181,16 +186,20 @@ fun createDeviceProfile(
 	}
 
 	/// Direct play profiles
-	val videoDirectCodecs = arrayOf(
+	// Formats without a decoder on this device are left out: the server converts them instead of a
+	// failed start. H.264, HEVC, AV1 and VC-1 have their own checks below.
+	val videoDirectCodecs = listOfNotNull(
 		Codec.Video.AV1,
 		Codec.Video.H264,
 		Codec.Video.HEVC,
-		Codec.Video.MPEG,
-		Codec.Video.MPEG2VIDEO,
 		Codec.Video.VC1,
-		Codec.Video.VP8,
-		Codec.Video.VP9,
-	)
+		Codec.Video.MPEG.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_MPEG2) },
+		Codec.Video.MPEG2VIDEO.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_MPEG2) },
+		Codec.Video.MPEG4.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_MP4V) },
+		Codec.Video.H263.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_H263) },
+		Codec.Video.VP8.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_VP8) },
+		Codec.Video.VP9.takeIf { mediaTest.hasVideoDecoder(MimeTypes.VIDEO_VP9) },
+	).toTypedArray()
 
 	// MP4 family: lossless TrueHD and DTS-HD tracks muxed in MP4 are read badly by the player
 	// (distorted sound, errors after a minute, crashes), the server converts the audio instead
@@ -201,6 +210,7 @@ fun createDeviceProfile(
 			Codec.Container.M4V,
 			Codec.Container.MOV,
 			Codec.Container.MP4,
+			Codec.Container.`3GP`,
 		)
 
 		videoCodec(*videoDirectCodecs)
@@ -213,16 +223,16 @@ fun createDeviceProfile(
 		type = DlnaProfileType.VIDEO
 
 		container(
-			Codec.Container.ASF,
+			Codec.Container.AVI,
+			Codec.Container.FLV,
 			Codec.Container.HLS,
 			Codec.Container.MKV,
-			Codec.Container.OGM,
-			Codec.Container.OGV,
+			Codec.Container.MPEG,
+			Codec.Container.MPEGTS,
+			Codec.Container.MPG,
 			Codec.Container.TS,
 			Codec.Container.VOB,
 			Codec.Container.WEBM,
-			Codec.Container.WMV,
-			Codec.Container.XVID,
 		)
 
 		videoCodec(*videoDirectCodecs)
@@ -539,6 +549,8 @@ fun createDeviceProfile(
 	subtitleProfile(Codec.Subtitle.SRT, embedded = true, external = true)
 	subtitleProfile(Codec.Subtitle.SUBRIP, embedded = true, external = true)
 	subtitleProfile(Codec.Subtitle.TTML, embedded = true, external = true)
+	// Text subtitles of MP4 files (tx3g), read by the player itself
+	subtitleProfile(Codec.Subtitle.MOV_TEXT, embedded = true)
 
 	// Not all subtitles can be loaded standalone by the player
 	subtitleProfile(Codec.Subtitle.DVBSUB, embedded = true, encode = true)

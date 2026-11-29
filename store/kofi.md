@@ -45,4 +45,4 @@ Textes et visuels de la page de dons. La page est en anglais (public internation
 
     Want to help? Tell me and I will send you the invitation. Testing costs nothing and takes two minutes.
 
-    The source code and the direct download are on GitHub: github.com/DarKWooodY/epyc-jelly
+    Website: epycjelly.com — the source code and the direct download are on GitHub: github.com/DarKWooodY/epyc-jelly

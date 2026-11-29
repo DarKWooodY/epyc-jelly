@@ -3,6 +3,8 @@
 Un client Jellyfin pour Android TV et Fire TV, pensé pour le salon : accueil dynamique, fond qui suit
 le titre survolé, extraits et musiques d'ambiance, lecture directe.
 
+Site : https://epycjelly.com
+
 Projet personnel, non affilié à Jellyfin. L'interface s'inspire du thème
 [Abyss](https://github.com/AumGupta/abyss-jellyfin) pour Jellyfin Web.
 

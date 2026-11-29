@@ -14,7 +14,7 @@
 | Bibliothèques natives 64 bits alignées sur 16 Ko | Vérifié sur l'APK |
 | Langues de l'appli | Anglais (base), français, espagnol, allemand |
 | Textes de la fiche, dans les quatre langues | `fiche-play-store.md` |
-| Politique de confidentialité | `confidentialite.md` |
+| Politique de confidentialité | https://epycjelly.com/privacy/ (généré depuis `confidentialite.md`) |
 | Icône 512, image de présentation 1024×500, bannière TV | `visuels/` |
 | Serveur de démonstration local, films libres uniquement | Sur le PC de développement ; sert aux captures |
 | Captures TV, téléphone et tablette par langue | `captures/`, refaites par `captures/all.sh` |

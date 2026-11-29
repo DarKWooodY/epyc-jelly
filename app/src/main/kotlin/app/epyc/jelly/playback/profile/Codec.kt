@@ -25,6 +25,7 @@ object Codec {
 		const val WMV = "wmv"
 		const val WTV = "wtv"
 		const val XVID = "xvid"
+		const val FLV = "flv"
 	}
 
 	object Audio {
@@ -58,6 +59,11 @@ object Codec {
 		const val WMAV2 = "wmav2"
 		const val DTS_HD = "dts_hd"
 		const val EAC3_JOC = "eac3_joc"
+		const val PCM_S16BE = "pcm_s16be"
+		const val PCM_S24BE = "pcm_s24be"
+		const val PCM_S32LE = "pcm_s32le"
+		const val PCM_F32LE = "pcm_f32le"
+		const val PCM_U8 = "pcm_u8"
 	}
 
 	object Video {
@@ -69,6 +75,8 @@ object Codec {
 		const val VP9 = "vp9"
 		const val AV1 = "av1"
 		const val VC1 = "vc1"
+		const val MPEG4 = "mpeg4"
+		const val H263 = "h263"
 	}
 
 	object Subtitle {
@@ -87,5 +95,6 @@ object Codec {
 		const val SMIL = "smil"
 		const val TTML = "ttml"
 		const val WEBVTT = "webvtt"
+		const val MOV_TEXT = "mov_text"
 	}
 }

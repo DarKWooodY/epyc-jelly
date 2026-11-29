@@ -51,7 +51,7 @@ import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 
 private const val SOURCE_URL = "https://github.com/DarKWooodY/epyc-jelly"
-private const val PRIVACY_URL = "https://github.com/DarKWooodY/epyc-jelly/blob/main/store/confidentialite.md"
+private const val WEBSITE_URL = "https://epycjelly.com"
 
 /** The free software the app is built with, and the licence each part comes under. */
 private val components = listOf(
@@ -80,10 +80,10 @@ fun AboutScreen() {
 	}
 
 	val blocks = listOf(
-		Triple("EPYC Jelly " + BuildConfig.VERSION_NAME, str(R.string.about_maker), null),
+		Triple("EPYC Jelly " + BuildConfig.VERSION_NAME, str(R.string.about_maker) + "\n" + WEBSITE_URL, WEBSITE_URL),
 		Triple(str(R.string.about_independent_title), str(R.string.about_independent), null),
 		Triple(str(R.string.about_licence_title), str(R.string.about_licence) + "\n" + SOURCE_URL, SOURCE_URL),
-		Triple(str(R.string.about_privacy_title), str(R.string.about_privacy) + "\n" + PRIVACY_URL, PRIVACY_URL),
+		Triple(str(R.string.about_privacy_title), str(R.string.about_privacy) + "\n" + str(R.string.privacy_url), str(R.string.privacy_url)),
 		Triple(str(R.string.about_content_title), str(R.string.about_content), null),
 		Triple(str(R.string.about_components_title), components.joinToString("\n") { (name, licence) -> "$name — $licence" }, null),
 		Triple(str(R.string.about_warranty_title), str(R.string.about_warranty), null),

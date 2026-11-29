@@ -10,7 +10,9 @@ const SITE = "https://epycjelly.com";
 const APK = "https://github.com/DarKWooodY/epyc-jelly/releases/latest";
 const GITHUB = "https://github.com/DarKWooodY/epyc-jelly";
 const KOFI = "https://ko-fi.com/dodoepycapps";
-const PRIVACY = "https://github.com/DarKWooodY/epyc-jelly/blob/main/store/confidentialite.md";
+// The privacy policy lives on the site, one page per language (the address given to Google Play)
+const PRIVACY_EN = "/privacy/";
+const PRIVACY_FR = "/fr/confidentialite/";
 
 const css = readFileSync(join(here, "style.css"), "utf8")
 	.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};:,>])\s*/g, "$1").replace(/;}/g, "}").trim();
@@ -72,7 +74,7 @@ const T = {
 		privacyTitle: "It talks to your server. And that's it.",
 		privacySub: "EPYC Jelly needs a Jellyfin server that is already set up. The app brings no content: it plays what is on your server.",
 		cards: [
-			["shield", "Private by design", `No ads, no trackers, no analytics. Your data stays between the app and your server. <a href="${PRIVACY}">Privacy policy</a>`],
+			["shield", "Private by design", `No ads, no trackers, no analytics. Your data stays between the app and your server. <a href="${PRIVACY_EN}">Privacy policy</a>`],
 			["code", "Open source", `Every line can be read, checked and improved. <a href="${GITHUB}">Source code on GitHub</a>`],
 			["heart", "Free, for good", `No subscription, no paid version. If you like it, you can <a href="${KOFI}">buy us a coffee on Ko-fi</a>.`],
 		],
@@ -90,7 +92,7 @@ const T = {
 		kofi: "Support us on Ko-fi",
 		credits: "Pictures show open movies by Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
 		disclaimer: "EPYC Jelly is an independent project, not affiliated with the Jellyfin project, which it thanks for its free and open server. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.",
-		footerLinks: [[PRIVACY, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
+		footerLinks: [[PRIVACY_EN, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
 		hint: ["Version française", "Close"],
 	},
 	fr: {
@@ -138,7 +140,7 @@ const T = {
 		privacyTitle: "Elle parle à ton serveur. Et c'est tout.",
 		privacySub: "EPYC Jelly a besoin d'un serveur Jellyfin déjà installé. L'application n'apporte aucun contenu : elle lit ce qui se trouve sur ton serveur.",
 		cards: [
-			["shield", "Privée par nature", `Aucune pub, aucun traqueur, aucune statistique. Tes données restent entre l'app et ton serveur. <a href="${PRIVACY}">Politique de confidentialité</a>`],
+			["shield", "Privée par nature", `Aucune pub, aucun traqueur, aucune statistique. Tes données restent entre l'app et ton serveur. <a href="${PRIVACY_FR}">Politique de confidentialité</a>`],
 			["code", "Open source", `Chaque ligne peut être lue, vérifiée et améliorée. <a href="${GITHUB}">Code source sur GitHub</a>`],
 			["heart", "Gratuite, pour de bon", `Pas d'abonnement, pas de version payante. Si elle te plaît, tu peux <a href="${KOFI}">nous offrir un café sur Ko-fi</a>.`],
 		],
@@ -156,7 +158,7 @@ const T = {
 		kofi: "Nous soutenir sur Ko-fi",
 		credits: "Les images montrent des films libres du Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
 		disclaimer: "EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin, qu'il remercie pour son serveur libre et ouvert. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.",
-		footerLinks: [[PRIVACY, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
+		footerLinks: [[PRIVACY_FR, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
 		hint: ["English version", "Fermer"],
 	},
 };
@@ -345,11 +347,70 @@ mkdirSync(join(out, "fr"), { recursive: true });
 writeFileSync(join(out, "index.html"), page("en"));
 writeFileSync(join(out, "fr", "index.html"), page("fr"));
 
+// ── Privacy policy, from store/confidentialite.md (French first, English after the "---" line) ──
+const md = readFileSync(join(here, "..", "..", "store", "confidentialite.md"), "utf8").replace(/\r\n/g, "\n");
+const [mdFr, mdEn] = md.split(/\n---\n/);
+const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>");
+function mdToHtml(text) {
+	const html = [];
+	let list = false;
+	for (const raw of text.trim().split("\n")) {
+		const line = raw.trim();
+		if (line.startsWith("- ")) { if (!list) { html.push("<ul>"); list = true; } html.push(`<li>${inline(line.slice(2))}</li>`); continue; }
+		if (list) { html.push("</ul>"); list = false; }
+		if (!line) continue;
+		if (line.startsWith("## ")) html.push(`<h2>${inline(line.slice(3))}</h2>`);
+		else if (line.startsWith("# ")) html.push(`<h1>${inline(line.slice(2))}</h1>`);
+		else html.push(`<p>${inline(line)}</p>`);
+	}
+	if (list) html.push("</ul>");
+	return html.join("\n");
+}
+function privacyPage(lang, body) {
+	const t = T[lang];
+	const self = lang === "en" ? PRIVACY_EN : PRIVACY_FR;
+	const title = lang === "en" ? "Privacy policy — EPYC Jelly" : "Politique de confidentialité — EPYC Jelly";
+	return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title}</title>
+<meta name="description" content="${esc(lang === "en" ? "EPYC Jelly has no ads, no trackers and no analytics: what the app does with your data." : "EPYC Jelly n'a ni pub, ni traqueur, ni statistiques : ce que l'application fait de tes données.")}">
+<link rel="canonical" href="${SITE + self}">
+<link rel="alternate" hreflang="en" href="${SITE + PRIVACY_EN}">
+<link rel="alternate" hreflang="fr" href="${SITE + PRIVACY_FR}">
+<link rel="icon" href="/favicon.png">
+<meta name="theme-color" content="#111111">
+<style>${css}
+.policy{background:var(--text);color:var(--graphite);padding:64px 0 96px}.policy .wrap{max-width:760px}.policy h1{font-size:clamp(32px,5vw,48px);line-height:1.08;margin-bottom:12px}.policy h2{font-size:24px;margin:40px 0 10px}.policy p,.policy li{color:#424245;margin-top:12px}.policy ul{padding-left:20px}.policy strong{color:var(--graphite)}</style>
+</head>
+<body>
+<header class="nav">
+<div class="wrap">
+<a class="brand" href="${t.path}" aria-label="EPYC Jelly"><img src="/assets/img/logo.webp" width="28" height="28" alt=""><span>EPYC <b>Jelly</b></span></a>
+<a class="lang" style="margin-left:auto" href="${lang === "en" ? PRIVACY_FR : PRIVACY_EN}" hreflang="${lang === "en" ? "fr" : "en"}">${esc(t.otherLang)}</a>
+</div>
+</header>
+<main class="policy"><div class="wrap">
+${mdToHtml(body)}
+</div></main>
+</body>
+</html>
+`;
+}
+mkdirSync(join(out, "privacy"), { recursive: true });
+mkdirSync(join(out, "fr", "confidentialite"), { recursive: true });
+writeFileSync(join(out, "privacy", "index.html"), privacyPage("en", mdEn));
+writeFileSync(join(out, "fr", "confidentialite", "index.html"), privacyPage("fr", mdFr));
+
 const today = new Date().toISOString().slice(0, 10);
 writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${["en", "fr"].map((l) => `<url><loc>${SITE + T[l].path}</loc><lastmod>${today}</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="${SITE}/"/><xhtml:link rel="alternate" hreflang="fr" href="${SITE}/fr/"/><xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/"/></url>`).join("\n")}
+<url><loc>${SITE}/privacy/</loc><lastmod>${today}</lastmod></url>
+<url><loc>${SITE}/fr/confidentialite/</loc><lastmod>${today}</lastmod></url>
 </urlset>
 `);
 writeFileSync(join(out, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);

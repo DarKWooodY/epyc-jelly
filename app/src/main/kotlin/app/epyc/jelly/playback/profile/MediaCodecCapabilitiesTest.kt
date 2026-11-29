@@ -56,6 +56,9 @@ class MediaCodecCapabilitiesTest(
 
 	fun supportsVc1(): Boolean = codecQuery.hasCodecForMime(MimeTypes.VIDEO_VC1)
 
+	/** True when the device has a decoder for this video format (MPEG-2, MPEG-4 part 2, VP8…). */
+	fun hasVideoDecoder(mimeType: String): Boolean = codecQuery.hasCodecForMime(mimeType)
+
 	@OptIn(UnstableApi::class)
 	fun hasAudioDecoder(mimeType: String): Boolean =
 		codecQuery.hasCodecForMime(mimeType) || (softwareCodecsEnabled && FfmpegLibrary.supportsFormat(mimeType))

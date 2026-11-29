@@ -479,4 +479,9 @@
 	<string name="header_file">ARCHIVO</string>
 	<string name="cast_device">Dispositivo Cast</string>
 	<string name="hearing_impaired_lower">para sordos</string>
+	<string name="back_10_seconds">Retroceder 10 segundos</string>
+	<string name="forward_30_seconds">Avanzar 30 segundos</string>
+	<string name="previous_channel">Canal anterior</string>
+	<string name="next_channel">Canal siguiente</string>
+	<string name="privacy_url">https://epycjelly.com/privacy/</string>
 </resources>

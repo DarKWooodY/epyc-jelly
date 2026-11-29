@@ -50,6 +50,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -435,6 +436,34 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				}
 				}
 
+				// Phones and tablets: back, play / pause and forward within thumb reach, in the middle
+				if (!LocalLayout.current.tv) Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(if (LocalLayout.current.compact) 40.dp else 64.dp),
+					modifier = Modifier.align(Alignment.Center),
+				) {
+					CenterButton(
+						icon = if (live) Icons.Rounded.SkipPrevious else Icons.Rounded.Replay10,
+						label = str(if (live) R.string.previous_channel else R.string.back_10_seconds),
+						size = 60.dp,
+						onClick = { if (live) zap(-1) else controller.seekBy(-10_000); interaction++ },
+					)
+					// The loader takes this place while the picture waits
+					if (controller.loading || controller.buffering) Spacer(Modifier.size(84.dp))
+					else CenterButton(
+						icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+						label = str(if (controller.playing) R.string.pause else R.string.play),
+						size = 84.dp,
+						onClick = { panel = Panel.None; controller.togglePlay(); interaction++ },
+					)
+					CenterButton(
+						icon = if (live) Icons.Rounded.SkipNext else Icons.Rounded.Forward30,
+						label = str(if (live) R.string.next_channel else R.string.forward_30_seconds),
+						size = 60.dp,
+						onClick = { if (live) zap(1) else controller.seekBy(30_000); interaction++ },
+					)
+				}
+
 				Column(
 					verticalArrangement = Arrangement.spacedBy(10.dp),
 					modifier = Modifier
@@ -470,17 +499,20 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 						)
 					}
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						if (live) PillButton("", icon = Icons.Rounded.SkipPrevious, onClick = { zap(-1) })
-						else PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })
-						PillButton(
-							text = "",
-							icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-							prominent = true,
-							onClick = { panel = Panel.None; controller.togglePlay() },
-							modifier = Modifier.focusRequester(playFocus),
-						)
-						if (live) PillButton("", icon = Icons.Rounded.SkipNext, onClick = { zap(1) })
-						else PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
+						// On a touch screen these three sit large in the middle of the picture instead
+						if (LocalLayout.current.tv) {
+							if (live) PillButton("", icon = Icons.Rounded.SkipPrevious, onClick = { zap(-1) })
+							else PillButton("", icon = Icons.Rounded.Replay10, onClick = { controller.seekBy(-10_000) })
+							PillButton(
+								text = "",
+								icon = if (controller.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+								prominent = true,
+								onClick = { panel = Panel.None; controller.togglePlay() },
+								modifier = Modifier.focusRequester(playFocus),
+							)
+							if (live) PillButton("", icon = Icons.Rounded.SkipNext, onClick = { zap(1) })
+							else PillButton("", icon = Icons.Rounded.Forward30, onClick = { controller.seekBy(30_000) })
+						}
 						Spacer(Modifier.weight(1f))
 						// On a phone the labels would not fit: the buttons keep their icon only
 						val compactBar = LocalLayout.current.compact || !LocalLayout.current.tv
@@ -1077,5 +1109,21 @@ private fun QualityPanel(currentKbps: Int, onSelect: (Int) -> Unit) {
 				TrackRow(choice.label, selected = choice.value == currentKbps, autoFocus = choice.value == currentKbps) { onSelect(choice.value) }
 			}
 		}
+	}
+}
+
+/** Large round touch button laid over the picture (phones and tablets). */
+@Composable
+private fun CenterButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+	Box(
+		contentAlignment = Alignment.Center,
+		modifier = Modifier
+			.size(size)
+			.clip(androidx.compose.foundation.shape.CircleShape)
+			.background(Color(0x66000000))
+			.then(Modifier.clickable(onClickLabel = label, onClick = onClick))
+			.semantics { contentDescription = label },
+	) {
+		app.epyc.jelly.ui.components.Icon(icon, tint = Color.White, size = size * 0.55f)
 	}
 }
