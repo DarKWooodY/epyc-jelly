@@ -1,0 +1,382 @@
+// Builds the site into ../www: one page per language, CSS and JS inlined so a page is a single request.
+// Usage: node site/src/build.mjs   — then upload the content of site/www to the web host.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const out = join(here, "..", "www");
+const SITE = "https://epycjelly.com";
+const APK = "https://github.com/DarKWooodY/epyc-jelly/releases/latest";
+const GITHUB = "https://github.com/DarKWooodY/epyc-jelly";
+const KOFI = "https://ko-fi.com/dodoepycapps";
+const PRIVACY = "https://github.com/DarKWooodY/epyc-jelly/blob/main/store/confidentialite.md";
+
+const css = readFileSync(join(here, "style.css"), "utf8")
+	.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").replace(/\s*([{};:,>])\s*/g, "$1").replace(/;}/g, "}").trim();
+const js = readFileSync(join(here, "main.js"), "utf8")
+	.split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("//")).join("\n");
+
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const icon = {
+	download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>',
+	shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg>',
+	code: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>',
+	heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>',
+};
+
+const T = {
+	en: {
+		path: "/",
+		title: "EPYC Jelly — The Jellyfin player for Android TV, phone and tablet",
+		description: "EPYC Jelly plays your Jellyfin movies, shows, music and live TV on Android TV, Google TV, Fire TV, phones and tablets. Direct play, downloads, watch together. Free, no ads, no trackers.",
+		skip: "Skip to content",
+		nav: [["#screens", "Screens"], ["#player", "Player"], ["#features", "Features"], ["#privacy", "Privacy"], ["#faq", "FAQ"]],
+		otherLang: "Français",
+		download: "Download",
+		heroLines: ["Your library.", "*Like the movies.*"],
+		lede: "A polished player for your own Jellyfin server. Movies, shows, music and live TV, on the TV, the phone and the tablet.",
+		getApk: "Download for Android",
+		play: "Coming soon to Google Play",
+		note: "Free · No ads · No trackers · Open source",
+		heroAlt: "EPYC Jelly home screen on a TV, showing Sintel and the Continue watching row",
+		formats: ["4K", "HDR10", "Dolby Vision", "Dolby Atmos", "HEVC", "AV1", "5.1", "Direct play", "Subtitles", "Chapters", "Skip intro", "Chromecast", "Quick Connect", "Live TV"],
+		screensEyebrow: "Android TV · Google TV · Fire TV · Phone · Tablet",
+		steps: [
+			["Made for the big screen.", "A home screen that moves with you: the backdrop, a preview or the theme music of the highlighted title, and every row at the press of a remote."],
+			["Just as at home on a tablet.", "The same app lays itself out for the couch: larger shelves, touch everywhere, and the same library."],
+			["And it fits in your pocket.", "Browse, play, download for the train, cast to the TV. Your server, wherever you are."],
+		],
+		shotsAlt: ["EPYC Jelly on a TV", "EPYC Jelly library on a tablet", "EPYC Jelly home screen on a phone"],
+		playerEyebrow: "The player",
+		playerTitle: "A player that hides nothing.",
+		playerSub: "EPYC Jelly plays the original file whenever your device can, and tells you in plain words when the server has to convert it.",
+		pills: [
+			["Direct play first", "Quality, audio track, speed and chapters at hand. When a conversion is needed, the reason is spelled out.", "tv-03-player", "The EPYC Jelly video player with its controls"],
+			["Languages at a glance", "4K, HDR, Dolby Vision, Atmos, audio and subtitle languages: shown on the title page, before you press play.", "tv-02-details", "A movie page with its formats and languages"],
+			["Pick up where you left off", "Continue watching and Next up open the home screen. The next episode starts on its own, the intro can be skipped.", "tv-01-home", "The Continue watching row on the home screen"],
+		],
+		metrics: [["0", "ads, trackers or analytics", true], ["4", "languages: English, French, Spanish, German"], ["3", "screen sizes, one single app"], ["100", "% open source", false, "%"]],
+		featuresEyebrow: "Everything else",
+		featuresTitle: "Everything you expect. And then some.",
+		tiles: [
+			["t-7", "Offline, for real.", "Download a movie, a season, a whole show or an album, <strong>in original quality or lighter</strong>. What you watch offline is reported to the server once you are back.", "tv-08-downloads", "The downloads screen", ""],
+			["t-5", "Music, even screen off.", "Albums, artists, playlists, lyrics and instant mix, playing in the background.", "phone-09-now-playing", "The music player on a phone", "phone"],
+			["t-6", "Watch together.", "Synchronised playback across devices, with an invitation. Same scene, same second, even far apart.", "tv-06-watch-together", "The watch together panel", ""],
+			["t-6", "Your whole library.", "Movies, shows, collections and home videos, with filters and search that answers as you type.", "tablet-04-library", "The library on a tablet", ""],
+		],
+		wide: ["Every account, every server.", "Several people or several servers on one device. Sign a TV in from your phone with <strong>Quick Connect</strong>, without typing a password. Cast to a Chromecast in one tap.", "tv-05-album", "An album page on a TV"],
+		statement: "No ads. No trackers. No account to create. Just *your* server, *your* movies.",
+		privacyEyebrow: "Privacy",
+		privacyTitle: "It talks to your server. And that's it.",
+		privacySub: "EPYC Jelly needs a Jellyfin server that is already set up. The app brings no content: it plays what is on your server.",
+		cards: [
+			["shield", "Private by design", `No ads, no trackers, no analytics. Your data stays between the app and your server. <a href="${PRIVACY}">Privacy policy</a>`],
+			["code", "Open source", `Every line can be read, checked and improved. <a href="${GITHUB}">Source code on GitHub</a>`],
+			["heart", "Free, for good", `No subscription, no paid version. If you like it, you can <a href="${KOFI}">buy us a coffee on Ko-fi</a>.`],
+		],
+		faqTitle: "Questions? Answers.",
+		faq: [
+			["What is EPYC Jelly?", "EPYC Jelly is a free client for Jellyfin, the open media server. It plays your movies, shows, music and live TV on Android TV, Google TV, Fire TV, Android phones and tablets."],
+			["Do I need a Jellyfin server?", "Yes. EPYC Jelly provides no content: it connects to a Jellyfin server you, a friend or your family already run, at home or online."],
+			["Is it really free?", "Yes. No subscription, no ads, no paid tier. Donations on Ko-fi help, but nothing is locked."],
+			["Does it work on a Fire TV Stick?", `Yes. Install the APK from the <a href="${APK}">GitHub releases</a> page, for instance with the Downloader app. The app then tells you when a new version is out.`],
+			["Can I watch offline?", "Yes. Download movies, episodes, seasons, shows or albums, in original quality or converted lighter by your server, over Wi-Fi only if you wish."],
+			["When is it on Google Play?", "EPYC Jelly is in testing on Google Play right now. Until it opens to everyone, the APK on GitHub is the same app."],
+		],
+		finalTitle: "Your movies deserve better.",
+		finalSub: "Install EPYC Jelly, enter the address of your Jellyfin server, and that's it.",
+		kofi: "Support us on Ko-fi",
+		credits: "Pictures show open movies by Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
+		disclaimer: "EPYC Jelly is an independent project, not affiliated with the Jellyfin project, which it thanks for its free and open server. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.",
+		footerLinks: [[PRIVACY, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
+		hint: ["Version française", "Close"],
+	},
+	fr: {
+		path: "/fr/",
+		title: "EPYC Jelly — Le lecteur Jellyfin pour Android TV, téléphone et tablette",
+		description: "EPYC Jelly lit tes films, séries, musique et TV en direct Jellyfin sur Android TV, Google TV, Fire TV, téléphone et tablette. Lecture directe, téléchargements, visionnage à plusieurs. Gratuit, sans pub ni traqueur.",
+		skip: "Aller au contenu",
+		nav: [["#screens", "Écrans"], ["#player", "Lecteur"], ["#features", "Fonctions"], ["#privacy", "Vie privée"], ["#faq", "FAQ"]],
+		otherLang: "English",
+		download: "Télécharger",
+		heroLines: ["Ta médiathèque.", "*Comme au cinéma.*"],
+		lede: "Un lecteur soigné pour ton propre serveur Jellyfin. Films, séries, musique et TV en direct, sur la TV, le téléphone et la tablette.",
+		getApk: "Télécharger pour Android",
+		play: "Bientôt sur Google Play",
+		note: "Gratuit · Sans pub · Sans traqueur · Open source",
+		heroAlt: "L'accueil d'EPYC Jelly sur une TV, avec Sintel et la rangée Continuer à regarder",
+		formats: ["4K", "HDR10", "Dolby Vision", "Dolby Atmos", "HEVC", "AV1", "5.1", "Lecture directe", "Sous-titres", "Chapitres", "Passer l'intro", "Chromecast", "Quick Connect", "TV en direct"],
+		screensEyebrow: "Android TV · Google TV · Fire TV · Téléphone · Tablette",
+		steps: [
+			["Pensé pour le grand écran.", "Un accueil vivant : le fond, l'extrait ou la musique du titre survolé, et chaque rangée à portée de télécommande."],
+			["Aussi à l'aise sur tablette.", "La même application se met en page pour le canapé : de grandes rangées, du tactile partout, la même médiathèque."],
+			["Et elle tient dans ta poche.", "Parcours, lance, télécharge pour le train, diffuse sur la TV. Ton serveur, où que tu sois."],
+		],
+		shotsAlt: ["EPYC Jelly sur une TV", "La médiathèque d'EPYC Jelly sur une tablette", "L'accueil d'EPYC Jelly sur un téléphone"],
+		playerEyebrow: "Le lecteur",
+		playerTitle: "Un lecteur qui ne te cache rien.",
+		playerSub: "EPYC Jelly lit le fichier d'origine dès que ton appareil le peut, et te dit en clair quand le serveur doit le convertir.",
+		pills: [
+			["La lecture directe d'abord", "Qualité, piste audio, vitesse et chapitres sous la main. Quand une conversion est nécessaire, la raison est écrite en clair.", "tv-03-player", "Le lecteur vidéo d'EPYC Jelly et ses commandes"],
+			["Les langues d'un coup d'œil", "4K, HDR, Dolby Vision, Atmos, langues audio et sous-titres : affichés sur la fiche, avant même de lancer.", "tv-02-details", "La fiche d'un film avec ses formats et ses langues"],
+			["Reprends où tu t'es arrêté", "« Continuer à regarder » et « À suivre » ouvrent l'accueil. L'épisode suivant démarre tout seul, l'intro se passe.", "tv-01-home", "La rangée Continuer à regarder sur l'accueil"],
+		],
+		metrics: [["0", "pub, traqueur ou statistique", true], ["4", "langues : français, anglais, espagnol, allemand"], ["3", "tailles d'écran, une seule app"], ["100", "% open source", false, "%"]],
+		featuresEyebrow: "Et tout le reste",
+		featuresTitle: "Tout ce que tu attends. Et plus encore.",
+		tiles: [
+			["t-7", "Hors ligne, pour de vrai.", "Télécharge un film, une saison, une série entière ou un album, <strong>en qualité d'origine ou allégée</strong>. Ce que tu regardes hors ligne est signalé au serveur à ton retour.", "tv-08-downloads", "L'écran des téléchargements", ""],
+			["t-5", "La musique, même écran éteint.", "Albums, artistes, playlists, paroles et mix instantané, en arrière-plan.", "phone-09-now-playing", "Le lecteur de musique sur un téléphone", "phone"],
+			["t-6", "Regarder ensemble.", "Lecture synchronisée entre plusieurs appareils, avec invitation. Même scène, même seconde, même à distance.", "tv-06-watch-together", "Le panneau Regarder ensemble", ""],
+			["t-6", "Toute ta médiathèque.", "Films, séries, collections et vidéos perso, avec des filtres et une recherche qui répond pendant que tu tapes.", "tablet-04-library", "La médiathèque sur une tablette", ""],
+		],
+		wide: ["Chaque compte, chaque serveur.", "Plusieurs personnes ou plusieurs serveurs sur le même appareil. Connecte une TV depuis ton téléphone avec <strong>Quick Connect</strong>, sans taper de mot de passe. Diffuse sur un Chromecast en un geste.", "tv-05-album", "La page d'un album sur une TV"],
+		statement: "Pas de pub. Pas de traqueur. Pas de compte à créer. Juste *ton* serveur, *tes* films.",
+		privacyEyebrow: "Vie privée",
+		privacyTitle: "Elle parle à ton serveur. Et c'est tout.",
+		privacySub: "EPYC Jelly a besoin d'un serveur Jellyfin déjà installé. L'application n'apporte aucun contenu : elle lit ce qui se trouve sur ton serveur.",
+		cards: [
+			["shield", "Privée par nature", `Aucune pub, aucun traqueur, aucune statistique. Tes données restent entre l'app et ton serveur. <a href="${PRIVACY}">Politique de confidentialité</a>`],
+			["code", "Open source", `Chaque ligne peut être lue, vérifiée et améliorée. <a href="${GITHUB}">Code source sur GitHub</a>`],
+			["heart", "Gratuite, pour de bon", `Pas d'abonnement, pas de version payante. Si elle te plaît, tu peux <a href="${KOFI}">nous offrir un café sur Ko-fi</a>.`],
+		],
+		faqTitle: "Des questions ? Des réponses.",
+		faq: [
+			["Qu'est-ce qu'EPYC Jelly ?", "EPYC Jelly est un client gratuit pour Jellyfin, le serveur multimédia libre. Il lit tes films, séries, musique et TV en direct sur Android TV, Google TV, Fire TV, téléphones et tablettes Android."],
+			["Faut-il un serveur Jellyfin ?", "Oui. EPYC Jelly ne fournit aucun contenu : il se connecte à un serveur Jellyfin que toi, un ami ou ta famille faites déjà tourner, à la maison ou en ligne."],
+			["C'est vraiment gratuit ?", "Oui. Pas d'abonnement, pas de pub, pas de version payante. Les dons sur Ko-fi aident, mais rien n'est bloqué."],
+			["Ça marche sur un Fire TV Stick ?", `Oui. Installe l'APK depuis la page des <a href="${APK}">versions sur GitHub</a>, par exemple avec l'application Downloader. L'app te prévient ensuite à chaque nouvelle version.`],
+			["Peut-on regarder hors ligne ?", "Oui. Télécharge films, épisodes, saisons, séries ou albums, en qualité d'origine ou allégée par ton serveur, en Wi-Fi uniquement si tu veux."],
+			["Quand arrive-t-elle sur Google Play ?", "EPYC Jelly est en test sur Google Play en ce moment. En attendant son ouverture à tous, l'APK sur GitHub est la même application."],
+		],
+		finalTitle: "Tes films méritent mieux.",
+		finalSub: "Installe EPYC Jelly, entre l'adresse de ton serveur Jellyfin, et c'est tout.",
+		kofi: "Nous soutenir sur Ko-fi",
+		credits: "Les images montrent des films libres du Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
+		disclaimer: "EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin, qu'il remercie pour son serveur libre et ouvert. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.",
+		footerLinks: [[PRIVACY, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
+		hint: ["English version", "Fermer"],
+	},
+};
+
+
+function page(lang) {
+	const t = T[lang];
+	const other = lang === "en" ? "fr" : "en";
+	const o = T[other];
+	const img = (name) => `/assets/img/${lang}/${name}.webp`;
+	const url = SITE + t.path;
+
+	const ld = [
+		{
+			"@context": "https://schema.org",
+			"@type": "SoftwareApplication",
+			name: "EPYC Jelly",
+			description: t.description,
+			url,
+			applicationCategory: "MultimediaApplication",
+			operatingSystem: "Android, Android TV, Google TV, Fire OS",
+			inLanguage: ["en", "fr", "es", "de"],
+			offers: { "@type": "Offer", price: "0", priceCurrency: "EUR" },
+			downloadUrl: APK,
+			screenshot: SITE + img("tv-01-home"),
+			image: `${SITE}/assets/img/logo.webp`,
+			sameAs: [GITHUB],
+		},
+		{
+			"@context": "https://schema.org",
+			"@type": "FAQPage",
+			mainEntity: t.faq.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a.replace(/<[^>]+>/g, "") } })),
+		},
+	];
+
+	const words = t.statement.split(" ").map((w) => {
+		const sig = /^\*.*\*[.,]?$/.test(w);
+		return `<span class="w${sig ? " sig" : ""}">${esc(w.replace(/\*/g, ""))}</span>`;
+	}).join(" ");
+
+	const hero = t.heroLines.map((l, i) => {
+		const glow = /^\*.*\*$/.test(l);
+		const text = esc(l.replace(/\*/g, ""));
+		return `<span class="line"><span${glow ? ' class="glow"' : ""} style="--i:${i}">${text}</span></span>`;
+	}).join("");
+
+	return `<!doctype html>
+<html lang="${lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(t.title)}</title>
+<meta name="description" content="${esc(t.description)}">
+<link rel="canonical" href="${url}">
+<link rel="alternate" hreflang="${lang}" href="${url}">
+<link rel="alternate" hreflang="${other}" href="${SITE + o.path}">
+<link rel="alternate" hreflang="x-default" href="${SITE}/">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EPYC Jelly">
+<meta property="og:title" content="${esc(t.title)}">
+<meta property="og:description" content="${esc(t.description)}">
+<meta property="og:url" content="${url}">
+<meta property="og:image" content="${SITE}/assets/img/og-${lang}.jpg">
+<meta property="og:image:width" content="1024">
+<meta property="og:image:height" content="500">
+<meta property="og:locale" content="${lang === "en" ? "en_US" : "fr_FR"}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" as="image" href="${img("tv-01-home")}" fetchpriority="high">
+<style>${css}</style>
+<script type="application/ld+json">${JSON.stringify(ld)}</script>
+</head>
+<body>
+<a class="skip" href="#main">${esc(t.skip)}</a>
+<div class="progress" aria-hidden="true"></div>
+<header class="nav">
+<div class="wrap">
+<a class="brand" href="${t.path}" aria-label="EPYC Jelly"><img src="/assets/img/logo.webp" width="28" height="28" alt=""><span>EPYC <b>Jelly</b></span></a>
+<ul>${t.nav.map(([h, l]) => `<li><a href="${h}">${esc(l)}</a></li>`).join("")}</ul>
+<a class="lang" href="${o.path}" hreflang="${other}" lang="${other}">${esc(t.otherLang)}</a>
+<a class="btn btn-jelly btn-sm" href="${APK}">${esc(t.download)}</a>
+</div>
+</header>
+<main id="main">
+<section class="hero">
+<div class="wrap">
+<div class="lockup"><img src="/assets/img/logo.webp" width="44" height="44" alt="">EPYC Jelly</div>
+<h1>${hero}</h1>
+<p class="lede">${esc(t.lede)}</p>
+<div class="cta">
+<a class="btn btn-jelly" href="${APK}">${icon.download}${esc(t.getApk)}</a>
+<span class="badge">${esc(t.play)}</span>
+</div>
+<p class="note">${esc(t.note)}</p>
+</div>
+<div class="stage"><div class="tv"><img src="${img("tv-01-home")}" srcset="${img("tv-01-home-800")} 800w, ${img("tv-01-home")} 1600w" sizes="(max-width: 1200px) 92vw, 1100px" width="1600" height="900" alt="${esc(t.heroAlt)}" fetchpriority="high"></div></div>
+<div class="halo" aria-hidden="true"></div>
+</section>
+
+<div class="marquee" aria-hidden="true"><div class="track">${[...t.formats, ...t.formats].map((f, i) => `<span${i % 4 === 0 ? ' class="hot"' : ""}>${esc(f)}</span>`).join("")}</div></div>
+
+<section class="screens" id="screens">
+<div class="pin">
+<div>
+<p class="eyebrow reveal">${esc(t.screensEyebrow)}</p>
+<div class="steps">${t.steps.map(([h, p], i) => `<div class="step${i === 0 ? " on" : ""}"><h2 class="h2" style="font-size:clamp(30px,4vw,48px)">${esc(h)}</h2><p>${esc(p)}</p></div>`).join("")}</div>
+<div class="dots" aria-hidden="true">${t.steps.map((_, i) => `<i${i === 0 ? ' class="on"' : ""}></i>`).join("")}</div>
+</div>
+<div class="devices" data-step="0">
+<div class="device d-tv"><img src="${img("tv-02-details-800")}" srcset="${img("tv-02-details-800")} 800w, ${img("tv-02-details")} 1600w" sizes="(max-width: 860px) 90vw, 60vw" width="1600" height="900" loading="lazy" alt="${esc(t.shotsAlt[0])}"></div>
+<div class="device d-tab"><img src="${img("tablet-01-home")}" width="1200" height="900" loading="lazy" alt="${esc(t.shotsAlt[1])}"></div>
+<div class="device d-phone"><img src="${img("phone-01-home")}" width="540" height="1170" loading="lazy" alt="${esc(t.shotsAlt[2])}"></div>
+</div>
+</div>
+</section>
+
+<section class="band black" id="player">
+<div class="wrap">
+<p class="eyebrow reveal">${esc(t.playerEyebrow)}</p>
+<h2 class="h2 reveal" style="--d:1">${esc(t.playerTitle)}</h2>
+<p class="sub reveal" style="--d:2">${esc(t.playerSub)}</p>
+<div class="look reveal" style="--d:3">
+<div class="pills" role="tablist">${t.pills.map(([h, p], i) => `<button class="pill" role="tab" aria-selected="${i === 0}"><span class="plus" aria-hidden="true"></span>${esc(h)}</button><p class="pill-text">${esc(p)}</p>`).join("")}</div>
+<div class="media">${t.pills.map(([, , s, alt], i) => `<img class="${i === 0 ? "on" : ""}" src="${img(s)}" srcset="${img(s + "-800")} 800w, ${img(s)} 1600w" sizes="(max-width: 860px) 92vw, 760px" width="1600" height="900" loading="lazy" alt="${esc(alt)}">`).join("")}</div>
+</div>
+<div class="metrics">${t.metrics.map(([n, l, sig, suf], i) => `<div class="metric reveal" style="--d:${i}"><b class="${sig ? "sig" : ""}" data-count="${n}"${suf ? ` data-suffix="${suf}"` : ""}>${n}${suf || ""}</b><span>${esc(suf ? l.replace(/^% /, "") : l)}</span></div>`).join("")}</div>
+</div>
+</section>
+
+<section class="band" id="features">
+<div class="wrap">
+<p class="eyebrow reveal">${esc(t.featuresEyebrow)}</p>
+<h2 class="h2 reveal" style="--d:1">${esc(t.featuresTitle)}</h2>
+<div class="grid">
+${t.tiles.map(([span, h, p, s, alt, kind], i) => `<article class="tile ${span} reveal" style="--d:${i % 2}"><div class="copy"><h3>${esc(h)}</h3><p>${p}</p></div><div class="shot ${kind}"><img src="${img(kind ? s : s.startsWith("tv") ? s + "-800" : s)}" ${kind ? 'width="540" height="1170"' : s.startsWith("tablet") ? 'width="1200" height="900"' : 'width="800" height="450"'} loading="lazy" alt="${esc(alt)}"></div></article>`).join("\n")}
+<article class="tile t-12 wide reveal"><div class="copy"><h3>${esc(t.wide[0])}</h3><p>${t.wide[1]}</p></div><div class="shot"><img src="${img(t.wide[2])}" srcset="${img(t.wide[2] + "-800")} 800w, ${img(t.wide[2])} 1600w" sizes="(max-width: 860px) 92vw, 700px" width="1600" height="900" loading="lazy" alt="${esc(t.wide[3])}"></div></article>
+</div>
+</div>
+</section>
+
+<section class="statement" aria-label="${esc(t.statement.replace(/\*/g, ""))}"><div class="wrap"><p aria-hidden="true">${words}</p></div></section>
+
+<section class="band light" id="privacy">
+<div class="wrap">
+<p class="eyebrow reveal">${esc(t.privacyEyebrow)}</p>
+<h2 class="h2 reveal" style="--d:1">${esc(t.privacyTitle)}</h2>
+<p class="sub reveal" style="--d:2">${esc(t.privacySub)}</p>
+<div class="cards">${t.cards.map(([ic, h, p], i) => `<div class="card reveal" style="--d:${i}"><div class="ico">${icon[ic]}</div><h3>${esc(h)}</h3><p>${p}</p></div>`).join("")}</div>
+<h2 class="h2 reveal" id="faq" style="margin-top:clamp(90px,12vw,140px)">${esc(t.faqTitle)}</h2>
+<div class="faq">${t.faq.map(([q, a], i) => `<details class="reveal" style="--d:${i % 3}"${i === 0 ? " open" : ""}><summary>${esc(q)}</summary><p>${a}</p></details>`).join("")}</div>
+</div>
+</section>
+
+<section class="final">
+<div class="wrap">
+<img class="mark reveal" src="/assets/img/logo.webp" width="120" height="120" loading="lazy" alt="">
+<h2 class="h2 reveal" style="--d:1">${esc(t.finalTitle)}</h2>
+<p class="sub reveal" style="--d:2">${esc(t.finalSub)}</p>
+<div class="cta reveal" style="--d:3">
+<a class="btn btn-jelly" href="${APK}">${icon.download}${esc(t.getApk)}</a>
+<a class="btn btn-ghost" href="${KOFI}">${esc(t.kofi)} <span class="arrow">→</span></a>
+</div>
+<p class="note reveal" style="--d:4;margin-top:18px"><span class="badge">${esc(t.play)}</span></p>
+</div>
+</section>
+</main>
+<footer>
+<div class="wrap">
+<p>${esc(t.credits)}</p>
+<p>${esc(t.disclaimer)}</p>
+<nav>${t.footerLinks.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join("")}<a href="${o.path}" hreflang="${other}" lang="${other}">${esc(t.otherLang)}</a><span style="margin-left:auto">© ${new Date().getFullYear()} EPYC Jelly</span></nav>
+</div>
+</footer>
+<div class="hint" data-lang="${other}" lang="${other}"><a href="${o.path}" hreflang="${other}">${esc(t.hint[0])} →</a><button type="button" aria-label="${esc(t.hint[1])}">×</button></div>
+<script>${js}</script>
+</body>
+</html>
+`;
+}
+
+mkdirSync(join(out, "fr"), { recursive: true });
+writeFileSync(join(out, "index.html"), page("en"));
+writeFileSync(join(out, "fr", "index.html"), page("fr"));
+
+const today = new Date().toISOString().slice(0, 10);
+writeFileSync(join(out, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+${["en", "fr"].map((l) => `<url><loc>${SITE + T[l].path}</loc><lastmod>${today}</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="${SITE}/"/><xhtml:link rel="alternate" hreflang="fr" href="${SITE}/fr/"/><xhtml:link rel="alternate" hreflang="x-default" href="${SITE}/"/></url>`).join("\n")}
+</urlset>
+`);
+writeFileSync(join(out, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync(join(out, ".htaccess"), `# EPYC Jelly — Apache (o2switch)
+Options -Indexes
+DirectoryIndex index.html
+RewriteEngine On
+RewriteCond %{HTTPS} off [OR]
+RewriteCond %{HTTP_HOST} ^www\\. [NC]
+RewriteRule ^ https://epycjelly.com%{REQUEST_URI} [L,R=301]
+RewriteRule ^fr$ /fr/ [L,R=301]
+
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE text/html text/css application/javascript image/svg+xml application/xml text/plain
+</IfModule>
+<IfModule mod_expires.c>
+ExpiresActive On
+ExpiresByType text/html "access plus 1 hour"
+ExpiresByType image/webp "access plus 1 month"
+ExpiresByType image/png "access plus 1 month"
+ExpiresByType image/jpeg "access plus 1 month"
+</IfModule>
+<IfModule mod_headers.c>
+Header always set X-Content-Type-Options "nosniff"
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>
+AddType image/webp .webp
+`);
+console.log("built", out);
