@@ -507,6 +507,45 @@ mkdirSync(join(out, "fr", "mentions-legales"), { recursive: true });
 writeFileSync(join(out, "legal", "index.html"), textPage("en", LEGAL_URLS, "Legal notice", "Publisher, host, intellectual property, personal data and cookies of epycjelly.com.", legal.en));
 writeFileSync(join(out, "fr", "mentions-legales", "index.html"), textPage("fr", LEGAL_URLS, "Mentions légales", "Éditeur, hébergeur, propriété intellectuelle, données personnelles et cookies d'epycjelly.com.", legal.fr));
 
+// Page for the closed test on Google Play: shared by link only, kept out of search engines
+const OPT_IN = "https://play.google.com/apps/testing/app.epyc.jelly";
+const PLAY = "https://play.google.com/store/apps/details?id=app.epyc.jelly";
+const TESTERS_URLS = { en: "/testers/", fr: "/fr/testeurs/" };
+const testersCss = `<style>.steps{counter-reset:s;list-style:none;padding:0;margin:28px 0 0}.steps li{counter-increment:s;position:relative;padding:0 0 26px 58px;color:#424245}.steps li::before{content:counter(s);position:absolute;left:0;top:-4px;width:40px;height:40px;border-radius:9999px;display:grid;place-items:center;background:#fbe6ee;color:var(--jelly-2);font:600 18px/1 var(--display)}.steps li strong{display:block;color:var(--graphite);font-size:19px;margin-bottom:4px}.policy .btn{margin-top:12px}.policy .btn-jelly{color:#fff}.policy .btn-jelly:hover{text-decoration:none}.note-box{background:#fff;border-radius:20px;padding:22px 24px;margin-top:28px}</style>`;
+const testers = {
+	fr: `${testersCss}<h1>Aide-moi à lancer EPYC Jelly 🙏</h1>
+<p>Je m'apprête à publier EPYC Jelly, mon lecteur Jellyfin pour Android TV, téléphone et tablette, sur le Google Play Store. Avant d'autoriser la publication, Google demande qu'<strong>au moins 12 personnes testent l'application pendant 14 jours</strong>. C'est là que j'ai besoin de toi : ça prend 2 minutes.</p>
+<ol class="steps">
+<li><strong>Accepte l'invitation</strong>Ouvre ce lien avec le compte Google (Gmail) que je t'ai demandé, celui de ton téléphone Android, puis appuie sur « Devenir testeur ».<br><a class="btn btn-jelly" href="${OPT_IN}">Devenir testeur</a></li>
+<li><strong>Installe l'application</strong>Depuis le Play Store, sur ton téléphone, ta tablette ou ta TV Android (ça peut prendre quelques minutes après l'étape 1).<br><a class="btn btn-jelly" href="${PLAY}">Ouvrir sur le Play Store</a></li>
+<li><strong>Garde-la installée 14 jours</strong>Ne la désinstalle pas avant deux semaines, c'est ce que Google vérifie. Ouvre-la de temps en temps si tu peux.</li>
+</ol>
+<div class="note-box">
+<p><strong>Pas de serveur Jellyfin ?</strong> Aucun souci : l'essentiel est d'avoir l'application installée. Si tu en as un, teste tout ce que tu veux !</p>
+<p><strong>Un bug, une idée ?</strong> Écris-moi à <a href="mailto:dodoepycapps@gmail.com">dodoepycapps@gmail.com</a>, ou laisse un avis privé aux développeurs depuis la page de l'app sur le Play Store.</p>
+<p><strong>Le lien ne marche pas ?</strong> Vérifie que tu es connecté au Play Store avec la même adresse Gmail que celle que tu m'as donnée, ou envoie-moi la bonne adresse.</p>
+</div>
+<p style="margin-top:28px">Merci mille fois ! — Thomas</p>`,
+	en: `${testersCss}<h1>Help me launch EPYC Jelly 🙏</h1>
+<p>I'm about to publish EPYC Jelly, my Jellyfin player for Android TV, phone and tablet, on the Google Play Store. Before it allows the launch, Google asks for <strong>at least 12 people to test the app for 14 days</strong>. That's where I need you: it takes 2 minutes.</p>
+<ol class="steps">
+<li><strong>Accept the invitation</strong>Open this link with the Google account (Gmail) I asked you for, the one on your Android phone, then tap "Become a tester".<br><a class="btn btn-jelly" href="${OPT_IN}">Become a tester</a></li>
+<li><strong>Install the app</strong>From the Play Store, on your phone, tablet or Android TV (it can take a few minutes after step 1).<br><a class="btn btn-jelly" href="${PLAY}">Open in the Play Store</a></li>
+<li><strong>Keep it installed for 14 days</strong>Don't uninstall it for two weeks: that's what Google checks. Open it now and then if you can.</li>
+</ol>
+<div class="note-box">
+<p><strong>No Jellyfin server?</strong> No problem: what matters is having the app installed. If you have one, test anything you like!</p>
+<p><strong>A bug, an idea?</strong> Write to me at <a href="mailto:dodoepycapps@gmail.com">dodoepycapps@gmail.com</a>, or leave private feedback from the app's Play Store page.</p>
+<p><strong>The link doesn't work?</strong> Make sure the Play Store is signed in with the same Gmail address you gave me, or send me the right one.</p>
+</div>
+<p style="margin-top:28px">Thanks a million! — Thomas</p>`,
+};
+const noindex = (html) => html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex">');
+mkdirSync(join(out, "testers"), { recursive: true });
+mkdirSync(join(out, "fr", "testeurs"), { recursive: true });
+writeFileSync(join(out, "testers", "index.html"), noindex(textPage("en", TESTERS_URLS, "Become a tester", "Help launch EPYC Jelly on Google Play: join the test in 2 minutes.", testers.en)));
+writeFileSync(join(out, "fr", "testeurs", "index.html"), noindex(textPage("fr", TESTERS_URLS, "Deviens testeur", "Aide à lancer EPYC Jelly sur Google Play : rejoins le test en 2 minutes.", testers.fr)));
+
 mkdirSync(join(out, "privacy"), { recursive: true });
 mkdirSync(join(out, "fr", "confidentialite"), { recursive: true });
 writeFileSync(join(out, "privacy", "index.html"), privacyPage("en", mdEn));
