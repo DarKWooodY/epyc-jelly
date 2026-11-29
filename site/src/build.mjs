@@ -18,15 +18,15 @@ const LEGAL_FR = "/fr/mentions-legales/";
 
 // Google Analytics 4 measurement id ("G-XXXXXXXXXX"). Empty: no measurement, no banner, no cookie.
 // Once set, the script loads only after the visitor accepts in the consent banner.
-const GA_ID = "";
+const GA_ID = "G-13LV8JXPYW";
 
 // Publisher of the site, shown in the legal notice (LCEN, art. 6). Fill in before publishing.
 const PUBLISHER = {
-	name: "",      // first and last name, or the company name
+	name: "Thomas Carlier", // first and last name, or the company name
 	status: "",    // e.g. "Entrepreneur individuel — SIRET 123 456 789 00012" (leave empty for a private person)
-	address: "",   // postal address
-	email: "",     // contact address
-	director: "",  // publication director (usually the same person)
+	address: "Rive-de-Gier (42), France", // postal address
+	email: "dodoepycapps@gmail.com", // contact address
+	director: "Thomas Carlier", // publication director
 };
 // Host of the site (o2switch.fr, homepage and terms of sale, checked 29 Nov 2026)
 const HOST = "o2switch, SAS au capital de 100 000 €, RCS Clermont-Ferrand, SIRET 510 909 807 00032 — Chemin des Pardiaux, 63000 Clermont-Ferrand, France — 04 44 44 60 40 — www.o2switch.fr";
@@ -523,6 +523,8 @@ ${["en", "fr"].map((l) => `<url><loc>${SITE + T[l].path}</loc><lastmod>${today}<
 <url><loc>${SITE}/fr/mentions-legales/</loc><lastmod>${today}</lastmod></url>
 </urlset>
 `);
+// Proof of ownership for Google Search Console (account contact@tom-info.fr): keep it online
+writeFileSync(join(out, "google3ccfe4817ef3ff48.html"), "google-site-verification: google3ccfe4817ef3ff48.html");
 writeFileSync(join(out, "robots.txt"), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
 writeFileSync(join(out, ".htaccess"), `# EPYC Jelly — Apache (o2switch)
 Options -Indexes
