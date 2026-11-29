@@ -185,6 +185,9 @@
 	<string name="play_2">Lecture</string>
 	<string name="from_the_beginning">Depuis le début</string>
 	<string name="mark_watched">Marquer vu</string>
+	<string name="trailer">Bande-annonce</string>
+	<string name="watched">Vu</string>
+	<string name="more_options">Plus d\'options</string>
 	<string name="cast">Distribution</string>
 	<string name="more_like_this">Dans le même esprit</string>
 	<string name="audio_default">Audio · par défaut</string>

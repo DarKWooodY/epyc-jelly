@@ -46,6 +46,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Movie
@@ -234,10 +237,10 @@ fun DetailsScreen(id: UUID) {
 							)
 						}
 						trailer?.let {
-							PillButton("Bande-annonce", icon = Icons.Rounded.Movie, focusKey = "trailer", onClick = { nav.play(it, fromStart = true) })
+							PillButton(str(R.string.trailer), icon = Icons.Rounded.Movie, focusKey = "trailer", onClick = { nav.play(it, fromStart = true) })
 						}
 						PillButton(
-							text = if (played) "Vu" else str(R.string.mark_watched),
+							text = if (played) str(R.string.watched) else str(R.string.mark_watched),
 							icon = Icons.Rounded.Check,
 							focusKey = "played",
 							prominent = played,
@@ -296,7 +299,7 @@ fun DetailsScreen(id: UUID) {
 						episode = episode,
 						isCurrent = episode.id == current.id,
 						onFocused = { highlightedEpisode = episode },
-						onClick = { nav.play(episode) },
+						onClick = { if (current.type == BaseItemKind.EPISODE) nav.replace(Screen.Details(episode.id)) else nav.push(Screen.Details(episode.id)) },
 						onLongClick = { nav.menuItem = episode },
 						modifier = Modifier.padding(horizontal = Edge - 4.dp, vertical = 5.dp),
 					)
@@ -336,6 +339,8 @@ private fun EpisodeRow(
 	onLongClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
+	// The options of an episode are also behind a long press, which few people guess: a visible button says they exist
+	Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier.fillMaxWidth()) {
 	Focusable(
 		onClick = onClick,
 		onLongClick = onLongClick,
@@ -344,7 +349,7 @@ private fun EpisodeRow(
 		scale = 1.015f,
 		outline = false,
 		onFocused = onFocused,
-		modifier = modifier.fillMaxWidth().height(104.dp),
+		modifier = Modifier.weight(1f).height(104.dp),
 	) { focused ->
 		val background by animateColorAsState(
 			when {
@@ -404,6 +409,14 @@ private fun EpisodeRow(
 				Spacer(Modifier.width(16.dp))
 			}
 		}
+	}
+	val optionsLabel = str(R.string.more_options)
+	app.epyc.jelly.ui.components.RoundIconButton(
+		androidx.compose.material.icons.Icons.Rounded.MoreHoriz,
+		onClick = onLongClick,
+		focusKey = "ep-more-${episode.id}",
+		modifier = Modifier.padding(start = 8.dp).semantics { contentDescription = optionsLabel },
+	)
 	}
 }
 

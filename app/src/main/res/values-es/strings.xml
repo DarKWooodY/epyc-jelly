@@ -185,6 +185,9 @@
 	<string name="play_2">Reproducir</string>
 	<string name="from_the_beginning">Desde el principio</string>
 	<string name="mark_watched">Marcar como visto</string>
+	<string name="trailer">Tráiler</string>
+	<string name="watched">Visto</string>
+	<string name="more_options">Más opciones</string>
 	<string name="cast">Reparto</string>
 	<string name="more_like_this">Títulos parecidos</string>
 	<string name="audio_default">Audio · por defecto</string>

@@ -185,6 +185,9 @@
 	<string name="play_2">Abspielen</string>
 	<string name="from_the_beginning">Von Anfang an</string>
 	<string name="mark_watched">Als gesehen markieren</string>
+	<string name="trailer">Trailer</string>
+	<string name="watched">Gesehen</string>
+	<string name="more_options">Weitere Optionen</string>
 	<string name="cast">Besetzung</string>
 	<string name="more_like_this">Ähnliche Titel</string>
 	<string name="audio_default">Audio · Standard</string>

@@ -34,6 +34,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -400,7 +403,21 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 				)
 
 				val current = controller.item
-				Column(Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = Edge, top = 32.dp, end = Edge)) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(16.dp),
+					modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = Edge, top = 32.dp, end = Edge),
+				) {
+				// A touch screen has no Back key at hand while watching: the way out sits at the top left
+				if (!LocalLayout.current.tv) {
+					val backLabel = str(R.string.back)
+					app.epyc.jelly.ui.components.RoundIconButton(
+						androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
+						onClick = { nav.pop() },
+						modifier = Modifier.semantics { contentDescription = backLabel },
+					)
+				}
+				Column(Modifier.weight(1f, fill = false)) {
 					if (current != null) {
 						val isEpisode = current.type == BaseItemKind.EPISODE
 						T(if (isEpisode) current.seriesName ?: current.name.orEmpty() else current.name.orEmpty(), style = Type.Title, maxLines = 1)
@@ -415,6 +432,7 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 							)
 						}
 					}
+				}
 				}
 
 				Column(

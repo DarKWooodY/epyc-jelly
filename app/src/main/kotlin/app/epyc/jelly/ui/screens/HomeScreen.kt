@@ -209,7 +209,7 @@ fun HomeScreen() {
 									highlighted = item
 									scope.launch { listState.animateScrollToItem(rowIndex) }
 								},
-								onClick = { nav.play(item) },
+								onClick = { nav.open(item) },
 							)
 						}
 					}
@@ -223,7 +223,7 @@ fun HomeScreen() {
 									highlighted = item
 									scope.launch { listState.animateScrollToItem(rowIndex) }
 								},
-								onClick = { nav.play(item) },
+								onClick = { nav.open(item) },
 							)
 						}
 					}
