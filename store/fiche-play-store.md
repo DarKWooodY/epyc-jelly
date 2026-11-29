@@ -18,7 +18,7 @@ L'anglais est la langue par défaut de la fiche. Le français, l'espagnol et l'a
 
     EPYC Jelly is a player for your own Jellyfin server: your movies, shows, music and live TV, in an interface built for the living room as much as for the phone.
 
-    You need a Jellyfin server that is already set up and reachable. The app provides no content: it plays what is on your server.
+    You need a Jellyfin server that is already set up and reachable. EPYC Jelly does not provide, host or link to any content: it only plays the media on the server you connect to. Use it with content you own or have the right to watch.
 
     ONE APP, EVERY SCREEN
     • Android TV and Google TV, phones and tablets: the same app, laid out for each
@@ -77,7 +77,7 @@ L'anglais est la langue par défaut de la fiche. Le français, l'espagnol et l'a
 
     EPYC Jelly est un lecteur pour ton propre serveur Jellyfin : tes films, tes séries, ta musique et la TV en direct, dans une interface pensée pour le salon comme pour le téléphone.
 
-    Il te faut un serveur Jellyfin déjà installé et accessible. L'application ne fournit aucun contenu : elle lit ce qui se trouve sur ton serveur.
+    Il te faut un serveur Jellyfin déjà installé et accessible. EPYC Jelly ne fournit, n'héberge et ne référence aucun contenu : l'application lit uniquement les médias du serveur auquel tu te connectes. Utilise-la avec des contenus qui t'appartiennent ou que tu as le droit de regarder.
 
     UNE SEULE APPLICATION, TOUS LES ÉCRANS
     • Android TV et Google TV, téléphones et tablettes : la même application, mise en page pour chacun
@@ -136,7 +136,7 @@ L'anglais est la langue par défaut de la fiche. Le français, l'espagnol et l'a
 
     EPYC Jelly es un reproductor para tu propio servidor Jellyfin: tus películas, tus series, tu música y la TV en directo, en una interfaz pensada tanto para el salón como para el móvil.
 
-    Necesitas un servidor Jellyfin ya instalado y accesible. La aplicación no ofrece ningún contenido: reproduce lo que hay en tu servidor.
+    Necesitas un servidor Jellyfin ya instalado y accesible. EPYC Jelly no ofrece, aloja ni enlaza ningún contenido: solo reproduce los archivos del servidor al que te conectas. Úsala con contenidos que te pertenezcan o que tengas derecho a ver.
 
     UNA SOLA APLICACIÓN, TODAS LAS PANTALLAS
     • Android TV y Google TV, móviles y tabletas: la misma aplicación, adaptada a cada uno
@@ -195,7 +195,7 @@ L'anglais est la langue par défaut de la fiche. Le français, l'espagnol et l'a
 
     EPYC Jelly ist ein Player für deinen eigenen Jellyfin-Server: deine Filme, Serien, Musik und Live-TV, in einer Oberfläche, die für das Wohnzimmer ebenso gemacht ist wie für das Handy.
 
-    Du brauchst einen bereits eingerichteten und erreichbaren Jellyfin-Server. Die App liefert keine Inhalte: Sie spielt ab, was auf deinem Server liegt.
+    Du brauchst einen bereits eingerichteten und erreichbaren Jellyfin-Server. EPYC Jelly bietet, hostet und verlinkt keinerlei Inhalte: Die App spielt nur die Medien des Servers ab, mit dem du dich verbindest. Nutze sie mit Inhalten, die dir gehören oder die du ansehen darfst.
 
     EINE APP, JEDER BILDSCHIRM
     • Android TV und Google TV, Handys und Tablets: dieselbe App, für jedes Gerät gestaltet

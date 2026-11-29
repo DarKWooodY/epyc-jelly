@@ -141,7 +141,7 @@ const T = {
 		finalSub: "Install EPYC Jelly, enter the address of your Jellyfin server, and that's it.",
 		kofi: "Support us on Ko-fi",
 		credits: "Pictures show open movies by Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
-		disclaimer: "EPYC Jelly is an independent project, not affiliated with the Jellyfin project, which it thanks for its free and open server. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.",
+		disclaimer: "EPYC Jelly does not provide, host or link to any content: it only plays the media on the Jellyfin server you connect to. Use it with content you own or have the right to watch. EPYC Jelly is an independent project, not affiliated with the Jellyfin project, which it thanks for its free and open server. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.",
 		footerLinks: [[LEGAL_EN, "Legal notice"], [PRIVACY_EN, "Privacy policy"], [GITHUB, "Source code"], [APK, "Releases"], [KOFI, "Ko-fi"]],
 		hint: ["Version française", "Close"],
 	},
@@ -207,7 +207,7 @@ const T = {
 		finalSub: "Installe EPYC Jelly, entre l'adresse de ton serveur Jellyfin, et c'est tout.",
 		kofi: "Nous soutenir sur Ko-fi",
 		credits: "Les images montrent des films libres du Blender Studio (Sintel, Big Buck Bunny, Tears of Steel, Cosmos Laundromat, Spring, Charge, Sprite Fright…), © Blender Foundation, CC BY — studio.blender.org.",
-		disclaimer: "EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin, qu'il remercie pour son serveur libre et ouvert. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.",
+		disclaimer: "EPYC Jelly ne fournit, n'héberge et ne référence aucun contenu : l'application lit uniquement les médias du serveur Jellyfin auquel tu te connectes. Utilise-la avec des contenus qui t'appartiennent ou que tu as le droit de regarder. EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin, qu'il remercie pour son serveur libre et ouvert. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.",
 		footerLinks: [[LEGAL_FR, "Mentions légales"], [PRIVACY_FR, "Confidentialité"], [GITHUB, "Code source"], [APK, "Versions"], [KOFI, "Ko-fi"]],
 		hint: ["English version", "Fermer"],
 	},
@@ -479,6 +479,8 @@ const legal = {
 <p>Le code de l'application EPYC Jelly est publié sous licence GPL-3.0 sur <a href="${GITHUB}">GitHub</a>. Les textes, le logo et les visuels du site appartiennent à leur éditeur, sauf mention contraire.</p>
 <p>Les images d'exemple montrent des films libres de Blender Studio, © Blender Foundation, sous licence CC BY (studio.blender.org).</p>
 <p>EPYC Jelly est un projet indépendant, sans lien avec le projet Jellyfin. Android, Android TV, Google TV, Google Play et Chromecast sont des marques de Google LLC. Fire TV est une marque d'Amazon.</p>
+<h2>Contenus</h2>
+<p>EPYC Jelly est un lecteur : il ne fournit, n'héberge et ne référence aucun film, série, musique ou chaîne, et n'est lié à aucune source de contenus. Il lit uniquement les médias présents sur le serveur Jellyfin auquel l'utilisateur se connecte. Chaque utilisateur est seul responsable des contenus qu'il y place et lit, et doit s'assurer d'en détenir les droits. L'éditeur ne cautionne aucun usage portant atteinte aux droits d'auteur.</p>
 <h2>Données personnelles et cookies</h2>
 <p>Le site ne demande aucune donnée personnelle et ne dépose aucun cookie publicitaire. La langue que tu choisis dans le menu est gardée dans ton navigateur (stockage local), uniquement pour t'afficher la bonne version : ce réglage ne quitte pas ton appareil.</p>
 ${GA_ID ? `<p>Avec ton accord seulement, le site mesure sa fréquentation avec Google Analytics (Google Ireland Ltd), qui dépose des cookies et peut transférer des données vers les États-Unis. Ton choix est gardé six mois ; tu peux le changer à tout moment avec le lien « Cookies » en bas de page.</p>` : `<p>Le site n'utilise aucun outil de mesure d'audience.</p>`}
@@ -495,6 +497,8 @@ ${GA_ID ? `<p>Avec ton accord seulement, le site mesure sa fréquentation avec G
 <p>The code of the EPYC Jelly app is published under the GPL-3.0 licence on <a href="${GITHUB}">GitHub</a>. The texts, logo and pictures of this site belong to its publisher unless stated otherwise.</p>
 <p>Example pictures show open movies by Blender Studio, © Blender Foundation, under the CC BY licence (studio.blender.org).</p>
 <p>EPYC Jelly is an independent project, not affiliated with the Jellyfin project. Android, Android TV, Google TV, Google Play and Chromecast are trademarks of Google LLC. Fire TV is a trademark of Amazon.</p>
+<h2>Content</h2>
+<p>EPYC Jelly is a player: it does not provide, host or link to any film, show, music or channel, and is tied to no content source. It only plays the media on the Jellyfin server the user connects to. Each user is solely responsible for the content they put there and play, and must make sure they hold the rights to it. The publisher does not endorse any use that infringes copyright.</p>
 <h2>Personal data and cookies</h2>
 <p>This site asks for no personal data and sets no advertising cookie. The language you pick in the menu is kept in your browser (local storage), only to show you the right version: it never leaves your device.</p>
 ${GA_ID ? `<p>Only with your consent, the site measures its audience with Google Analytics (Google Ireland Ltd), which sets cookies and may transfer data to the United States. Your choice is kept six months; change it any time with the "Cookies" link at the bottom of the page.</p>` : `<p>This site uses no audience measurement.</p>`}
