@@ -78,13 +78,15 @@ fun GridScreen(source: GridSource) {
 	val compact = LocalLayout.current.compact
 	LaunchedEffect(library?.id) { if (library != null) genres = Repo.genres(library) }
 
-	val items = remember(source, sort, filter, genre, letter) { mutableStateListOf<BaseItemDto>() }
-	var total by remember(source, sort, filter, genre, letter) { mutableIntStateOf(-1) }
-	var requested by remember(source, sort, filter, genre, letter) { mutableIntStateOf(PAGE_SIZE) }
-	var error by remember(source, sort, filter, genre, letter) { mutableStateOf<String?>(null) }
-	var focused by remember(source, sort, filter, genre, letter) { mutableStateOf<BaseItemDto?>(null) }
+	// The refresh button of the top bar starts the list over with what the server has now
+	val generation = HomeStore.generation
+	val items = remember(source, sort, filter, genre, letter, generation) { mutableStateListOf<BaseItemDto>() }
+	var total by remember(source, sort, filter, genre, letter, generation) { mutableIntStateOf(-1) }
+	var requested by remember(source, sort, filter, genre, letter, generation) { mutableIntStateOf(PAGE_SIZE) }
+	var error by remember(source, sort, filter, genre, letter, generation) { mutableStateOf<String?>(null) }
+	var focused by remember(source, sort, filter, genre, letter, generation) { mutableStateOf<BaseItemDto?>(null) }
 
-	LaunchedEffect(source, sort, filter, genre, letter, requested) {
+	LaunchedEffect(source, sort, filter, genre, letter, generation, requested) {
 		if (total in 0..items.size) return@LaunchedEffect
 		runCatching {
 			when (source) {

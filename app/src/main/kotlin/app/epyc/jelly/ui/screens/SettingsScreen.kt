@@ -435,8 +435,9 @@ fun ProfileScreen() {
 					}
 				}
 
+				item { SectionTitle(str(R.string.app)) }
+				// The store build has no self-update, but the legal notices must stay reachable everywhere
 				if (Updater.enabled) {
-					item { SectionTitle(str(R.string.app)) }
 					item {
 						val status = when (val state = Updater.state) {
 							Updater.State.Checking -> str(R.string.checking)
@@ -449,9 +450,9 @@ fun ProfileScreen() {
 							scope.launch { Updater.check(manual = true) }
 						}
 					}
-					item {
-						SettingRow(str(R.string.about_title), str(R.string.about_row_hint), str(R.string.view)) { nav.push(Screen.About) }
-					}
+				}
+				item {
+					SettingRow(str(R.string.about_title), str(R.string.about_row_hint), str(R.string.view)) { nav.push(Screen.About) }
 				}
 			}
 		}

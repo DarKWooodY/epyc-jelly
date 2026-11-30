@@ -67,6 +67,10 @@ import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
 import app.epyc.jelly.ui.components.RoundIconButton
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
@@ -107,7 +111,31 @@ object HomeStore {
 
 	private fun sessionKey() = Jelly.session.value?.let { "${it.serverUrl}|${it.userId}" }
 
+	/** True while the server is being asked again: the refresh button spins meanwhile. */
+	var refreshing by mutableStateOf(false)
+		private set
+
+	/** Goes up on each refresh asked by hand, so the open library page reloads too. */
+	var generation by mutableIntStateOf(0)
+		private set
+
+	/** The refresh button: everything shown again from the server, the open library included. */
+	suspend fun refreshNow() {
+		if (refreshing) return
+		generation++
+		refresh()
+	}
+
 	suspend fun refresh() {
+		refreshing = true
+		try {
+			load()
+		} finally {
+			refreshing = false
+		}
+	}
+
+	private suspend fun load() {
 		val key = sessionKey()
 		if (key != owner) {
 			clear()
@@ -165,7 +193,11 @@ object HomeStore {
 fun HomeScreen() {
 	val nav = LocalNav.current
 	val scope = rememberCoroutineScope()
-	LaunchedEffect(Unit) { HomeStore.refresh() }
+	// Asked again on every visit and every time the app comes back to the screen: what was watched
+	// on another device meanwhile shows up without having to do anything
+	androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+		scope.launch { HomeStore.refresh() }
+	}
 
 	var highlighted by remember { mutableStateOf<BaseItemDto?>(null) }
 	val fallback = HomeStore.continueWatching.firstOrNull() ?: HomeStore.nextUp.firstOrNull()
@@ -326,6 +358,23 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			)
 			Spacer(Modifier.width(gap))
 		}
+		// Refresh: one press to see what changed on the server, turning while it asks
+		val refreshScope = rememberCoroutineScope()
+		val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "refresh")
+		val angle by spin.animateFloat(
+			initialValue = 0f,
+			targetValue = 360f,
+			animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)),
+			label = "refreshAngle",
+		)
+		RoundIconButton(
+			icon = Icons.Rounded.Refresh,
+			onClick = { refreshScope.launch { HomeStore.refreshNow() } },
+			modifier = Modifier.graphicsLayer { rotationZ = if (HomeStore.refreshing) angle else 0f },
+			tint = if (HomeStore.refreshing) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
+			focusKey = "tab-refresh",
+		)
+		Spacer(Modifier.width(gap))
 		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
 		Spacer(Modifier.width(gap))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
