@@ -14,7 +14,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 |---|---|---|---|
 | 30/11 | Le dernier épisode regardé sur un autre appareil n'apparaît pas tant qu'on ne relance pas l'app (téléphone) | Bouton « Actualiser » dans la barre du haut, accueil rechargé à chaque retour dans l'app, bibliothèques rechargées aussi | 0.25.0 |
 | 30/11 | Les mentions légales n'étaient pas accessibles dans la version Play Store | Écran « À propos et mentions légales » toujours présent dans les Réglages | 0.25.0 |
-| 30/11 | L'app n'apparaît pas pour une Nvidia Shield, « appareil non compatible » sur un Google TV Streamer | Format Android TV activé dans la Play Console et soumis à l'examen TV | Console (1/12) |
+| 30/11 | L'app n'apparaît pas pour une Nvidia Shield, « appareil non compatible » sur un Google TV Streamer | Format Android TV activé dans la Play Console, examen TV validé le 1er décembre | Console (1/12) |
 | 01/12 | « Invalid HTTP status in response: 400 » en ouvrant une photo d'une bibliothèque photos (TV) | Visionneuse photo plein écran : gauche/droite pour naviguer, OK pour un diaporama | 0.26.0 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
