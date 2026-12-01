@@ -489,4 +489,5 @@
 	<string name="slideshow_start_hint">OK: presentación</string>
 	<string name="slideshow_stop_hint">OK: detener la presentación</string>
 	<string name="slideshow_interval">%1$d s por foto (arriba/abajo)</string>
+	<string name="play_video_hint">OK: reproducir el vídeo</string>
 </resources>

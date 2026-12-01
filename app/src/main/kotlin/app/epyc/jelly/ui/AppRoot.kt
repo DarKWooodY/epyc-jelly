@@ -225,7 +225,7 @@ private fun SignedIn() {
 						is Screen.MusicBrowse -> app.epyc.jelly.ui.screens.MusicBrowseScreen(screen.viewId, screen.title, screen.kind)
 						is Screen.Grid -> GridScreen(screen.source)
 						is Screen.Details -> DetailsScreen(screen.id)
-						is Screen.Photos -> app.epyc.jelly.ui.screens.PhotoScreen(screen.folderId, screen.startId)
+						is Screen.Photos -> app.epyc.jelly.ui.screens.PhotoScreen(screen.folderId, screen.startId, screen.autoplay)
 						is Screen.Player -> app.epyc.jelly.ui.components.CenteredFocusScroll {
 							PlayerScreen(screen.itemId, screen.fromStart, screen.syncStartTicks)
 						}

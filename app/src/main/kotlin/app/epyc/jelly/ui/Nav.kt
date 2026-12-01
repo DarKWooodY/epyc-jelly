@@ -49,7 +49,7 @@ sealed interface Screen {
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
 
 	/** Photos of a folder, full screen, starting on one of them. */
-	data class Photos(val folderId: UUID?, val startId: UUID?) : Screen
+	data class Photos(val folderId: UUID?, val startId: UUID?, val autoplay: Boolean = false) : Screen
 }
 
 /** Something the viewer asked to download: the titles are fetched when the quality dialog opens. */
@@ -122,8 +122,9 @@ class Navigator {
 			// A photo has nothing to play: it opens full screen among the others of its folder
 			// The folder the viewer was browsing comes first: list results do not always carry the parent
 			BaseItemKind.PHOTO -> push(Screen.Photos(folderId ?: item.parentId, item.id))
-			// A home video (photo or home video library) has no page worth reading: it plays at once
-			BaseItemKind.VIDEO -> play(item)
+			// A home video (photo or home video library) has no page worth reading: it plays at once, from
+			// the viewer of its folder so that the photos and videos around it are one press away
+			BaseItemKind.VIDEO -> if (folderId != null) push(Screen.Photos(folderId, item.id, autoplay = true)) else play(item)
 			else -> push(Screen.Details(item.id))
 		}
 	}

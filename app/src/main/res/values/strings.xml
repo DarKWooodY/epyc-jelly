@@ -490,4 +490,5 @@
 	<string name="slideshow_start_hint">OK: slideshow</string>
 	<string name="slideshow_stop_hint">OK: stop the slideshow</string>
 	<string name="slideshow_interval">%1$d s per photo (up/down)</string>
+	<string name="play_video_hint">OK: play the video</string>
 </resources>

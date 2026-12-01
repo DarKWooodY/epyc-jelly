@@ -19,6 +19,8 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 01/12 | Visionneuse : « 1/1 » dans un dossier de plusieurs photos, le diaporama ne défile pas (TV) | La visionneuse reprend le dossier affiché dans la grille (et retrouve le vrai dossier de la photo en secours) | 0.26.1 |
 | 01/12 | Diaporama : pouvoir choisir le temps de défilement (TV) | Haut/bas règle la durée par photo (3, 5, 10, 20 ou 30 s), affichée en bas de l'écran | 0.26.1 |
 | 01/12 | Vidéos d'un dossier photos : trop de clics pour les lancer (TV) | Les vidéos personnelles démarrent directement au clic, sans passer par la fiche | 0.26.1 |
+| 01/12 | Le diaporama ne passe pas à la photo suivante (TV) | Le passage automatique s'annulait lui-même en cours d'animation : il attend maintenant que la photo soit posée et avance sans s'interrompre | 0.26.2 |
+| 01/12 | Vidéos d'un dossier photos : impossible de passer à la suite après une vidéo, vidéos en fin de dossier absentes de la visionneuse (TV) | Les vidéos font partie de la visionneuse (vignette + bouton lecture, OK pour lire) ; à la fin de la vidéo on revient au dossier, et le diaporama lit les vidéos puis continue | 0.26.2 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
 ## Versions publiées sur la piste de test fermé
@@ -29,6 +31,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.25.0 | 30/11 | Actualisation rapide, mentions légales |
 | 0.26.0 | 01/12 | Visionneuse photo, barre de progression musique |
 | 0.26.1 | 01/12 | Diaporama sur tout le dossier, durée réglable, vidéos perso lancées en un clic |
+| 0.26.2 | 01/12 | Diaporama qui défile, vidéos intégrées à la visionneuse |
 
 ## Éléments pour le questionnaire
 
