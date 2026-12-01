@@ -412,23 +412,26 @@ fun NowPlayingScreen() {
 			T(track?.name.orEmpty(), style = Type.Title, align = TextAlign.Center, maxLines = 2)
 			T(listOfNotNull(track?.artistLine(), track?.album).joinToString(" — "), color = Abyss.TextDim, align = TextAlign.Center, maxLines = 2)
 
-			val progress = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
 			Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
 				T(formatClock(position), style = Type.Label)
-				Box(
-					Modifier
-						.weight(1f)
-						.height(22.dp)
-						// Touch: tap anywhere on the bar to jump there
-						.pointerInput(duration) {
-							if (duration > 0) detectTapGestures { offset -> Music.seekTo((offset.x / size.width * duration).toLong()) }
-						},
-					contentAlignment = Alignment.CenterStart,
-				) {
-					Box(Modifier.fillMaxWidth().height(5.dp).clip(Abyss.PillShape).background(Abyss.ProgressTrack)) {
-						Box(Modifier.fillMaxWidth(progress).height(5.dp).background(Abyss.Progress))
-					}
+				// Same timeline as the video player: a finger taps or drags it, the remote moves it
+				// ten seconds at a time with left and right once it has the focus
+				fun jump(target: Long) {
+					val clamped = target.coerceIn(0L, (duration - 1_000).coerceAtLeast(0L))
+					Music.seekTo(clamped)
+					position = clamped
 				}
+				SeekBar(
+					position = position,
+					buffered = 0L,
+					duration = duration,
+					marks = emptyList(),
+					onSeekBy = { jump(position + it) },
+					onSeekTo = { fraction -> jump((fraction * duration).toLong()) },
+					backStepMs = 10_000,
+					forwardStepMs = 10_000,
+					modifier = Modifier.weight(1f),
+				)
 				T(if (duration > 0) "-" + formatClock(duration - position) else "--:--", style = Type.Label)
 			}
 			Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

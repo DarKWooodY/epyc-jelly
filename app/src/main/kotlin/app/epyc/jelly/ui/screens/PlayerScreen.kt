@@ -694,8 +694,12 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	}
 }
 
+/**
+ * Timeline of a title, shared by the video player and the music screen. The remote moves it with
+ * left and right once it has the focus, a finger taps it or drags the knob along it.
+ */
 @Composable
-private fun SeekBar(
+fun SeekBar(
 	position: Long,
 	buffered: Long,
 	duration: Long,
@@ -703,12 +707,17 @@ private fun SeekBar(
 	onSeekBy: (Long) -> Unit,
 	onSeekTo: (Float) -> Unit,
 	modifier: Modifier = Modifier,
+	backStepMs: Long = 10_000,
+	forwardStepMs: Long = 30_000,
 ) {
 	val interaction = remember { MutableInteractionSource() }
 	val focused by interaction.collectIsFocusedAsState()
-	val height by animateDpAsState(if (focused) 10.dp else 5.dp, label = "seekHeight")
-	val fill by animateColorAsState(if (focused) Abyss.Accent else Abyss.Accent.copy(alpha = 0.85f), label = "seekFill")
-	val played = if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+	// While a finger drags along the bar it shows where the title will start again, not where it is
+	var dragging by remember { mutableStateOf<Float?>(null) }
+	val active = focused || dragging != null
+	val height by animateDpAsState(if (active) 10.dp else 5.dp, label = "seekHeight")
+	val fill by animateColorAsState(if (active) Abyss.Accent else Abyss.Accent.copy(alpha = 0.85f), label = "seekFill")
+	val played = dragging ?: if (duration > 0) (position.toFloat() / duration).coerceIn(0f, 1f) else 0f
 	val loaded = if (duration > 0) (buffered.toFloat() / duration).coerceIn(0f, 1f) else 0f
 
 	Box(
@@ -723,19 +732,21 @@ private fun SeekBar(
 				if (duration > 0) {
 					var x = 0f
 					detectHorizontalDragGestures(
-						onDragStart = { x = it.x },
-						onDragEnd = { onSeekTo((x / size.width).coerceIn(0f, 1f)) },
+						onDragStart = { x = it.x; dragging = (x / size.width).coerceIn(0f, 1f) },
+						onDragEnd = { onSeekTo((x / size.width).coerceIn(0f, 1f)); dragging = null },
+						onDragCancel = { dragging = null },
 					) { change, amount ->
 						change.consume()
 						x += amount
+						dragging = (x / size.width).coerceIn(0f, 1f)
 					}
 				}
 			}
 			.onKeyEvent { event ->
 				if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
 				when (event.key) {
-					Key.DirectionLeft -> { onSeekBy(-10_000); true }
-					Key.DirectionRight -> { onSeekBy(30_000); true }
+					Key.DirectionLeft -> { onSeekBy(-backStepMs); true }
+					Key.DirectionRight -> { onSeekBy(forwardStepMs); true }
 					else -> false
 				}
 			}
@@ -757,7 +768,7 @@ private fun SeekBar(
 			Box(Modifier.fillMaxHeight().fillMaxWidth(loaded).background(Color(0x40FFFFFF)))
 			Box(Modifier.fillMaxHeight().fillMaxWidth(played).clip(Abyss.PillShape).background(fill))
 		}
-		if (focused) {
+		if (active) {
 			Row(Modifier.fillMaxWidth()) {
 				if (played > 0f) Spacer(Modifier.weight(played))
 				Box(Modifier.size(18.dp).clip(CircleShape).background(Abyss.Accent))

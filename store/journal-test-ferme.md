@@ -1,0 +1,33 @@
+# Journal du test fermé Google Play
+
+Sert à répondre au questionnaire « demande d'accès à la production » de la Play Console :
+comment le test s'est passé, ce que les testeurs ont remonté, ce qui a été corrigé ou amélioré grâce à eux.
+Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas nommés.
+
+- Piste : test fermé, liste « EPYC Jelly testeurs » (12 testeurs ou plus)
+- Début : 29 novembre 2026 (0.24.0), fin des 14 jours vers le 13 décembre 2026
+- Appareils vus pendant le test : téléphones Android, tablette, Nvidia Shield, Google TV Streamer
+
+## Retours et corrections
+
+| Date | Retour (appareil) | Ce qui a été fait | Version |
+|---|---|---|---|
+| 30/11 | Le dernier épisode regardé sur un autre appareil n'apparaît pas tant qu'on ne relance pas l'app (téléphone) | Bouton « Actualiser » dans la barre du haut, accueil rechargé à chaque retour dans l'app, bibliothèques rechargées aussi | 0.25.0 |
+| 30/11 | Les mentions légales n'étaient pas accessibles dans la version Play Store | Écran « À propos et mentions légales » toujours présent dans les Réglages | 0.25.0 |
+| 30/11 | L'app n'apparaît pas pour une Nvidia Shield, « appareil non compatible » sur un Google TV Streamer | Format Android TV activé dans la Play Console et soumis à l'examen TV | Console (1/12) |
+| 01/12 | « Invalid HTTP status in response: 400 » en ouvrant une photo d'une bibliothèque photos (TV) | Visionneuse photo plein écran : gauche/droite pour naviguer, OK pour un diaporama | 0.26.0 |
+| 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
+
+## Versions publiées sur la piste de test fermé
+
+| Version | Date | Résumé |
+|---|---|---|
+| 0.24.0 | 29/11 | Première version du test fermé |
+| 0.25.0 | 30/11 | Actualisation rapide, mentions légales |
+| 0.26.0 | 01/12 | Visionneuse photo, barre de progression musique |
+
+## Éléments pour le questionnaire
+
+- **Comment les testeurs ont été recrutés :** famille et proches qui utilisent un serveur Jellyfin, sur téléphone, tablette et TV.
+- **Comment les retours ont été collectés :** directement (messages, captures d'écran), puis reproduits et corrigés.
+- **Ce que le test a changé :** voir le tableau ci-dessus (à compléter jusqu'à la fin du test).
