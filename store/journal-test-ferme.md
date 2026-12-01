@@ -21,6 +21,8 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 01/12 | Vidéos d'un dossier photos : trop de clics pour les lancer (TV) | Les vidéos personnelles démarrent directement au clic, sans passer par la fiche | 0.26.1 |
 | 01/12 | Le diaporama ne passe pas à la photo suivante (TV) | Le passage automatique s'annulait lui-même en cours d'animation : il attend maintenant que la photo soit posée et avance sans s'interrompre | 0.26.2 |
 | 01/12 | Vidéos d'un dossier photos : impossible de passer à la suite après une vidéo, vidéos en fin de dossier absentes de la visionneuse (TV) | Les vidéos font partie de la visionneuse (vignette + bouton lecture, OK pour lire) ; à la fin de la vidéo on revient au dossier, et le diaporama lit les vidéos puis continue | 0.26.2 |
+| 01/12 | Dossier photos : on ne distingue pas les vidéos des photos sur les miniatures (TV) | Petit badge caméra sur les miniatures des vidéos | 0.26.3 |
+| 01/12 | Une vidéo choisie dans le dossier démarre tout de suite au lieu de s'ouvrir sur sa vignette (TV) | La vidéo s'ouvre sur sa vignette dans la visionneuse, OK pour la lire | 0.26.3 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
 ## Versions publiées sur la piste de test fermé
@@ -32,6 +34,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.26.0 | 01/12 | Visionneuse photo, barre de progression musique |
 | 0.26.1 | 01/12 | Diaporama sur tout le dossier, durée réglable, vidéos perso lancées en un clic |
 | 0.26.2 | 01/12 | Diaporama qui défile, vidéos intégrées à la visionneuse |
+| 0.26.3 | 01/12 | Badge vidéo sur les miniatures, vidéo ouverte sur sa vignette |
 
 ## Éléments pour le questionnaire
 

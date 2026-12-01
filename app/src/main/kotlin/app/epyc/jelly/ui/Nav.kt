@@ -122,9 +122,9 @@ class Navigator {
 			// A photo has nothing to play: it opens full screen among the others of its folder
 			// The folder the viewer was browsing comes first: list results do not always carry the parent
 			BaseItemKind.PHOTO -> push(Screen.Photos(folderId ?: item.parentId, item.id))
-			// A home video (photo or home video library) has no page worth reading: it plays at once, from
-			// the viewer of its folder so that the photos and videos around it are one press away
-			BaseItemKind.VIDEO -> if (folderId != null) push(Screen.Photos(folderId, item.id, autoplay = true)) else play(item)
+			// A home video (photo or home video library) opens on its picture in the viewer of its folder:
+			// OK plays it, left and right reach the photos and videos around it
+			BaseItemKind.VIDEO -> if (folderId != null) push(Screen.Photos(folderId, item.id)) else play(item)
 			else -> push(Screen.Details(item.id))
 		}
 	}

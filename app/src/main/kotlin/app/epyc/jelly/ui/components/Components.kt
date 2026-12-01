@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Subtitles
 import app.epyc.jelly.data.mediaBadges
 import androidx.compose.runtime.Composable
@@ -367,6 +368,20 @@ fun PosterCard(
 				}
 				item.progress()?.let {
 					ProgressLine(it, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth())
+				}
+				// In a photo folder, tells a home video from a photo at a glance
+				if (item.type == org.jellyfin.sdk.model.api.BaseItemKind.VIDEO) {
+					Box(
+						Modifier
+							.align(Alignment.BottomStart)
+							.padding(6.dp)
+							.size(28.dp)
+							.clip(androidx.compose.foundation.shape.CircleShape)
+							.background(Color(0xB3000000)),
+						contentAlignment = Alignment.Center,
+					) {
+						Icon(Icons.Rounded.Videocam, size = 18.dp, tint = Color.White)
+					}
 				}
 			}
 		}
