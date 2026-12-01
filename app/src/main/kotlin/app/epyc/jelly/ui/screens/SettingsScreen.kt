@@ -331,6 +331,18 @@ fun ProfileScreen() {
 						)
 					}
 				}
+				// First line: see at once what changed on the server, then back to the home screen
+				item {
+					SettingRow(
+						str(R.string.refresh_now),
+						str(R.string.refresh_now_detail),
+						if (HomeStore.refreshing) str(R.string.refreshing) else str(R.string.refresh_action),
+						autoFocus = true,
+					) {
+						HomeStore.refreshInBackground()
+						nav.home()
+					}
+				}
 				item { SectionTitle(str(R.string.account)) }
 				item {
 					val count = Jelly.accounts.size
@@ -338,7 +350,6 @@ fun ProfileScreen() {
 						str(R.string.switch_account),
 						str(R.string.several_people_or_several_servers_on_the_sam),
 						if (count > 1) str(R.string.count_accounts, count) else str(R.string.add),
-						autoFocus = true,
 					) { showAccounts = true }
 				}
 				item { SectionTitle(str(R.string.server)) }

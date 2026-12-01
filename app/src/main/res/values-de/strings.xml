@@ -490,4 +490,8 @@
 	<string name="slideshow_stop_hint">OK: Diashow beenden</string>
 	<string name="slideshow_interval">%1$d s pro Foto (oben/unten)</string>
 	<string name="play_video_hint">OK: Video abspielen</string>
+	<string name="refresh_now">Aktualisieren</string>
+	<string name="refresh_now_detail">Neue Titel, Fortschritt auf anderen Geräten</string>
+	<string name="refresh_action">Jetzt</string>
+	<string name="refreshing">Wird aktualisiert…</string>
 </resources>

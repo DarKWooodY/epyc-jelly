@@ -491,4 +491,8 @@
 	<string name="slideshow_stop_hint">OK: stop the slideshow</string>
 	<string name="slideshow_interval">%1$d s per photo (up/down)</string>
 	<string name="play_video_hint">OK: play the video</string>
+	<string name="refresh_now">Refresh</string>
+	<string name="refresh_now_detail">New titles, progress made on another device</string>
+	<string name="refresh_action">Now</string>
+	<string name="refreshing">Refreshing…</string>
 </resources>

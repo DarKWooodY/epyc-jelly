@@ -126,6 +126,13 @@ object HomeStore {
 		refresh()
 	}
 
+	private val refreshScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+	/** Refresh asked from a screen that closes right away: it keeps going once that screen is gone. */
+	fun refreshInBackground() {
+		refreshScope.launch { runCatching { refreshNow() } }
+	}
+
 	suspend fun refresh() {
 		refreshing = true
 		try {
@@ -358,23 +365,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			)
 			Spacer(Modifier.width(gap))
 		}
-		// Refresh: one press to see what changed on the server, turning while it asks
-		val refreshScope = rememberCoroutineScope()
-		val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "refresh")
-		val angle by spin.animateFloat(
-			initialValue = 0f,
-			targetValue = 360f,
-			animationSpec = androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)),
-			label = "refreshAngle",
-		)
-		RoundIconButton(
-			icon = Icons.Rounded.Refresh,
-			onClick = { refreshScope.launch { HomeStore.refreshNow() } },
-			modifier = Modifier.graphicsLayer { rotationZ = if (HomeStore.refreshing) angle else 0f },
-			tint = if (HomeStore.refreshing) app.epyc.jelly.ui.components.JellyMark.Pink else Abyss.Text,
-			focusKey = "tab-refresh",
-		)
-		Spacer(Modifier.width(gap))
+		// Refresh lives at the top of the settings now: the corner stays light
 		RoundIconButton(Icons.Rounded.Download, onClick = { nav.push(Screen.Downloads) }, focusKey = "tab-downloads")
 		Spacer(Modifier.width(gap))
 		RoundIconButton(Icons.Rounded.Search, onClick = { nav.push(Screen.Search) }, focusKey = "tab-search")
@@ -407,9 +398,33 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 		) {
 			tabs(Modifier.weight(1f))
 			Spacer(Modifier.width(12.dp))
-			actions()
+			if (LocalLayout.current.tv) {
+				// A TV has no clock on screen: the time sits under the shortcuts
+				Column(horizontalAlignment = Alignment.End) {
+					Row(verticalAlignment = Alignment.CenterVertically) { actions() }
+					Clock(Modifier.padding(top = 6.dp, end = 4.dp))
+				}
+			} else {
+				actions()
+			}
 		}
 	}
+}
+
+/** The time of day, in the format the device is set to, kept current. */
+@Composable
+private fun Clock(modifier: Modifier = Modifier) {
+	val context = androidx.compose.ui.platform.LocalContext.current
+	val format = remember { android.text.format.DateFormat.getTimeFormat(context) }
+	var now by remember { mutableStateOf(format.format(java.util.Date())) }
+	LaunchedEffect(Unit) {
+		while (true) {
+			now = format.format(java.util.Date())
+			// Wake up just after the next minute starts
+			kotlinx.coroutines.delay(60_000L - System.currentTimeMillis() % 60_000L + 200L)
+		}
+	}
+	T(now, style = Type.BodyStrong, color = Abyss.Text, modifier = modifier)
 }
 
 /** Logo (or title), facts and synopsis of the highlighted title. Animates when the highlight changes. */

@@ -490,4 +490,8 @@
 	<string name="slideshow_stop_hint">OK: detener la presentación</string>
 	<string name="slideshow_interval">%1$d s por foto (arriba/abajo)</string>
 	<string name="play_video_hint">OK: reproducir el vídeo</string>
+	<string name="refresh_now">Actualizar</string>
+	<string name="refresh_now_detail">Títulos nuevos, progreso en otro dispositivo</string>
+	<string name="refresh_action">Ahora</string>
+	<string name="refreshing">Actualizando…</string>
 </resources>
