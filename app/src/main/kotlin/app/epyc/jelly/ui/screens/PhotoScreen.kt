@@ -53,7 +53,9 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 
-private const val SLIDE_MS = 5_000L
+// Seconds a photo stays on screen in a slideshow; up and down pick another, kept while the app runs
+private val slideChoices = listOf(3, 5, 10, 20, 30)
+private var slideSeconds by mutableStateOf(5)
 
 /**
  * Full screen photo viewer. Left and right (or a swipe) go through the photos of the same folder,
@@ -67,8 +69,13 @@ fun PhotoScreen(folderId: UUID?, startId: UUID?) {
 
 	LaunchedEffect(folderId, startId) {
 		runCatching {
-			val siblings = folderId?.let { id -> Repo.children(id).filter { it.type == BaseItemKind.PHOTO } }.orEmpty()
-			photos = siblings.ifEmpty { listOfNotNull(startId?.let { Repo.item(it) }) }
+			suspend fun photosIn(id: UUID) = Repo.children(id).filter { it.type == BaseItemKind.PHOTO }
+			var siblings = folderId?.let { photosIn(it) }.orEmpty()
+			// Not found among the folder given: the full item knows the folder it really sits in
+			val start = if (startId != null && siblings.none { it.id == startId }) Repo.item(startId) else null
+			val parent = start?.parentId
+			if (parent != null && parent != folderId) siblings = runCatching { photosIn(parent) }.getOrDefault(emptyList())
+			photos = siblings.ifEmpty { listOfNotNull(start) }
 		}.onFailure { error = it.message ?: str(R.string.could_not_load) }
 	}
 
@@ -112,14 +119,14 @@ private fun PhotoPager(photos: List<BaseItemDto>, start: Int) {
 			delay(250)
 		}
 	}
-	LaunchedEffect(pager.currentPage, slideshow) {
+	LaunchedEffect(pager.currentPage, slideshow, slideSeconds) {
 		captionShown = true
 		delay(3_000)
 		captionShown = false
 	}
-	LaunchedEffect(slideshow, pager.currentPage) {
+	LaunchedEffect(slideshow, pager.currentPage, slideSeconds) {
 		if (!slideshow) return@LaunchedEffect
-		delay(SLIDE_MS)
+		delay(slideSeconds * 1_000L)
 		pager.animateScrollToPage((pager.currentPage + 1) % photos.size)
 	}
 
@@ -140,7 +147,8 @@ private fun PhotoPager(photos: List<BaseItemDto>, start: Int) {
 					Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.MediaPlayPause, Key.MediaPlay, Key.Spacebar -> {
 						slideshow = !slideshow; true
 					}
-					Key.DirectionUp, Key.DirectionDown -> { captionShown = true; true }
+					Key.DirectionUp -> { slideSeconds = slideChoices.firstOrNull { it > slideSeconds } ?: slideChoices.last(); captionShown = true; true }
+					Key.DirectionDown -> { slideSeconds = slideChoices.lastOrNull { it < slideSeconds } ?: slideChoices.first(); captionShown = true; true }
 					else -> false
 				}
 			}
@@ -173,7 +181,8 @@ private fun PhotoPager(photos: List<BaseItemDto>, start: Int) {
 				T(photo.name.orEmpty(), style = Type.Section)
 				T(
 					str(R.string.photo_position, pager.currentPage + 1, photos.size) + "  ·  " +
-						str(if (slideshow) R.string.slideshow_stop_hint else R.string.slideshow_start_hint),
+						str(if (slideshow) R.string.slideshow_stop_hint else R.string.slideshow_start_hint) + "  ·  " +
+						str(R.string.slideshow_interval, slideSeconds),
 					color = Abyss.TextDim,
 				)
 			}

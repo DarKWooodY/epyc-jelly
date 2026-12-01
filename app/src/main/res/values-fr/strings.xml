@@ -488,4 +488,5 @@
 	<string name="photo_position">%1$d / %2$d</string>
 	<string name="slideshow_start_hint">OK : diaporama</string>
 	<string name="slideshow_stop_hint">OK : arrêter le diaporama</string>
+	<string name="slideshow_interval">%1$d s par photo (haut/bas)</string>
 </resources>

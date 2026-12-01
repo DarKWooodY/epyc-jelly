@@ -100,7 +100,7 @@ class Navigator {
 	}
 
 	/** Opens the screen that fits an item best. */
-	fun open(item: BaseItemDto) {
+	fun open(item: BaseItemDto, folderId: UUID? = null) {
 		when (item.type) {
 			BaseItemKind.SEASON -> push(Screen.Details(item.seriesId ?: item.id))
 			// A playlist of music is a list of tracks like an album; one of films is a wall of posters
@@ -120,7 +120,10 @@ class Navigator {
 			BaseItemKind.MUSIC_ALBUM -> push(Screen.Album(item.id))
 			BaseItemKind.AUDIO -> play(item)
 			// A photo has nothing to play: it opens full screen among the others of its folder
-			BaseItemKind.PHOTO -> push(Screen.Photos(item.parentId, item.id))
+			// The folder the viewer was browsing comes first: list results do not always carry the parent
+			BaseItemKind.PHOTO -> push(Screen.Photos(folderId ?: item.parentId, item.id))
+			// A home video (photo or home video library) has no page worth reading: it plays at once
+			BaseItemKind.VIDEO -> play(item)
 			else -> push(Screen.Details(item.id))
 		}
 	}

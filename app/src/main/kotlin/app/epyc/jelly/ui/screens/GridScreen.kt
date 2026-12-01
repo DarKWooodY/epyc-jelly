@@ -182,7 +182,15 @@ fun GridScreen(source: GridSource) {
 						focusKey = "g-${item.id}",
 						autoFocus = index == 0,
 						onFocused = { focused = item },
-						onClick = { nav.open(item) },
+						onClick = {
+							// A photo opens among the others of the folder on screen
+							val folderId = when (source) {
+								is GridSource.Library -> source.view.id
+								is GridSource.Children -> source.parent.id
+								is GridSource.Person -> null
+							}
+							nav.open(item, folderId)
+						},
 					)
 				}
 			}
