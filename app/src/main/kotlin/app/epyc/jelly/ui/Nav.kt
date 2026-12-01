@@ -47,6 +47,9 @@ sealed interface Screen {
 	data class Grid(val source: GridSource) : Screen
 	data class Details(val id: UUID) : Screen
 	data class Player(val itemId: UUID, val fromStart: Boolean = false, val syncStartTicks: Long? = null) : Screen
+
+	/** Photos of a folder, full screen, starting on one of them. */
+	data class Photos(val folderId: UUID?, val startId: UUID?) : Screen
 }
 
 /** Something the viewer asked to download: the titles are fetched when the quality dialog opens. */
@@ -116,6 +119,8 @@ class Navigator {
 				item.channelId?.let { push(Screen.Player(it, fromStart = true)) } ?: push(Screen.Details(item.id))
 			BaseItemKind.MUSIC_ALBUM -> push(Screen.Album(item.id))
 			BaseItemKind.AUDIO -> play(item)
+			// A photo has nothing to play: it opens full screen among the others of its folder
+			BaseItemKind.PHOTO -> push(Screen.Photos(item.parentId, item.id))
 			else -> push(Screen.Details(item.id))
 		}
 	}
@@ -128,6 +133,15 @@ class Navigator {
 		}
 		if (item.type == BaseItemKind.MUSIC_ALBUM) {
 			push(Screen.Album(item.id))
+			return
+		}
+		// Photos are shown, not streamed: the player would only get a refusal from the server
+		if (item.type == BaseItemKind.PHOTO) {
+			push(Screen.Photos(item.parentId, item.id))
+			return
+		}
+		if (item.type == BaseItemKind.PHOTO_ALBUM) {
+			push(Screen.Photos(item.id, null))
 			return
 		}
 		// In a group the title is proposed to everyone: the server then opens it on every member

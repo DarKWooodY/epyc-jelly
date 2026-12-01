@@ -484,4 +484,8 @@
 	<string name="previous_channel">Chaîne précédente</string>
 	<string name="next_channel">Chaîne suivante</string>
 	<string name="privacy_url">https://epycjelly.com/fr/confidentialite/</string>
+	<string name="no_photo_here">Aucune photo ici</string>
+	<string name="photo_position">%1$d / %2$d</string>
+	<string name="slideshow_start_hint">OK : diaporama</string>
+	<string name="slideshow_stop_hint">OK : arrêter le diaporama</string>
 </resources>
