@@ -494,4 +494,5 @@
 	<string name="refresh_now_detail">Neue Titel, Fortschritt auf anderen Geräten</string>
 	<string name="refresh_action">Jetzt</string>
 	<string name="refreshing">Wird aktualisiert…</string>
+	<string name="no_app_for_trailer">Keine App auf diesem Gerät kann den Trailer abspielen (YouTube wird benötigt)</string>
 </resources>

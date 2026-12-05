@@ -494,4 +494,5 @@
 	<string name="refresh_now_detail">Nouveaux titres, avancement sur un autre appareil</string>
 	<string name="refresh_action">Maintenant</string>
 	<string name="refreshing">Actualisation…</string>
+	<string name="no_app_for_trailer">Aucune app de cet appareil ne peut lire la bande-annonce (YouTube est nécessaire)</string>
 </resources>

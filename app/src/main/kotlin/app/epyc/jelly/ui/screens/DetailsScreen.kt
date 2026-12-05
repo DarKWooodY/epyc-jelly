@@ -113,6 +113,7 @@ fun DetailsScreen(id: UUID) {
 	var nextUp by remember { mutableStateOf<BaseItemDto?>(null) }
 	var similar by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
 	var trailer by remember { mutableStateOf<BaseItemDto?>(null) }
+	var seriesTrailer by remember { mutableStateOf<String?>(null) }
 	var highlightedEpisode by remember { mutableStateOf<BaseItemDto?>(null) }
 	var favorite by remember { mutableStateOf(false) }
 	var played by remember { mutableStateOf(false) }
@@ -137,6 +138,11 @@ fun DetailsScreen(id: UUID) {
 			}
 			launch { similar = Repo.similar(id) }
 			launch { trailer = Repo.localTrailers(id).firstOrNull() }
+			// An episode has no trailer of its own: the show's one is offered instead
+			val showId = loaded.seriesId
+			if (loaded.type == BaseItemKind.EPISODE && showId != null) launch {
+				seriesTrailer = runCatching { app.epyc.jelly.data.Trailers.remote(Repo.item(showId)) }.getOrNull()
+			}
 		}.onFailure { error = it.message ?: str(R.string.could_not_load) }
 	}
 
@@ -236,8 +242,14 @@ fun DetailsScreen(id: UUID) {
 								onClick = { nav.play(playTarget, fromStart = true) },
 							)
 						}
+						// A trailer kept on the server plays here; otherwise the one the server knows on YouTube
+						// (an episode borrows the one of its show)
+						val remoteTrailer = if (trailer == null) app.epyc.jelly.data.Trailers.remote(current) ?: seriesTrailer else null
+						val context = androidx.compose.ui.platform.LocalContext.current
 						trailer?.let {
 							PillButton(str(R.string.trailer), icon = Icons.Rounded.Movie, focusKey = "trailer", onClick = { nav.play(it, fromStart = true) })
+						} ?: remoteTrailer?.let { url ->
+							PillButton(str(R.string.trailer), icon = Icons.Rounded.Movie, focusKey = "trailer", onClick = { app.epyc.jelly.data.Trailers.open(context, url) })
 						}
 						PillButton(
 							text = if (played) str(R.string.watched) else str(R.string.mark_watched),
