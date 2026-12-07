@@ -1,6 +1,6 @@
 # Politique de confidentialité — EPYC Jelly
 
-Dernière mise à jour : 29 novembre 2026
+Dernière mise à jour : 7 décembre 2026
 
 EPYC Jelly est un lecteur pour serveur Jellyfin. Il ne contient ni publicité, ni traqueur, ni outil de statistiques. Son développeur ne reçoit aucune donnée.
 
@@ -26,6 +26,7 @@ Le site ne demande aucune donnée et ne dépose aucun cookie publicitaire. La la
 
 - **Google Cast.** Si tu utilises la diffusion vers une TV, la fonction passe par les services Google Play de ton appareil, soumis aux règles de confidentialité de Google. Sans utilisation de la diffusion, rien n'est transmis.
 - **GitHub.** La version installée hors du Play Store interroge GitHub pour savoir si une mise à jour existe. GitHub voit alors l'adresse IP de l'appareil. La version du Play Store ne le fait pas.
+- **YouTube.** Quand le serveur indique une bande-annonce en ligne pour un film ou une série, l'application demande à YouTube si cette vidéo existe toujours, pour n'afficher le bouton que si elle peut être regardée. YouTube voit alors l'adresse IP de l'appareil et l'identifiant de la vidéo, rien d'autre. La lecture se fait ensuite dans l'application YouTube, soumise aux règles de Google.
 
 ## Ce que le développeur reçoit
 
@@ -47,7 +48,7 @@ Pour toute question : l'adresse e-mail indiquée sur la fiche de l'application.
 
 # Privacy policy — EPYC Jelly
 
-Last updated: 29 November 2026
+Last updated: 7 December 2026
 
 EPYC Jelly is a player for Jellyfin servers. It has no ads, no trackers and no analytics. Its developer receives no data.
 
@@ -59,7 +60,7 @@ EPYC Jelly is a player for Jellyfin servers. It has no ads, no trackers and no a
 
 **Downloads.** Downloaded titles stay in the app's private storage on your device and are removed with it.
 
-**Third parties.** Casting to a TV goes through Google Play services on your device, under Google's privacy rules; nothing is sent unless you cast. The version installed outside of Google Play asks GitHub whether an update exists, which shows GitHub the IP address of the device; the Google Play version does not.
+**Third parties.** Casting to a TV goes through Google Play services on your device, under Google's privacy rules; nothing is sent unless you cast. The version installed outside of Google Play asks GitHub whether an update exists, which shows GitHub the IP address of the device; the Google Play version does not. When the server lists an online trailer for a title, the app asks YouTube whether that video still exists, so the Trailer button only shows when it can be watched; YouTube then sees the IP address of the device and the id of the video, nothing else. The trailer itself plays in the YouTube app, under Google's rules.
 
 **The epycjelly.com website.** It asks for no data and sets no advertising cookie. The language picked in its menu stays in your browser. Audience measurement (Google Analytics) may be used there, loaded only after you agree in the banner; change that choice any time with the "Cookies" link at the bottom of the page. The host (o2switch) keeps technical logs for the security of the service.
 

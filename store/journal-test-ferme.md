@@ -25,6 +25,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 01/12 | Une vidéo choisie dans le dossier démarre tout de suite au lieu de s'ouvrir sur sa vignette (TV) | La vidéo s'ouvre sur sa vignette dans la visionneuse, OK pour la lire | 0.26.3 |
 | 01/12 | Trop d'icônes en haut à droite, le bouton profil est coupé sur téléphone ; pas d'heure visible sur la TV (téléphone, TV) | « Actualiser » passe en première ligne des réglages (retour à l'accueil rechargé) ; l'heure s'affiche sous les icônes sur TV | 0.27.0 |
 | 05/12 | Pas de bouton pour voir la bande-annonce YouTube sur la fiche d'un film ou d'une série (TV, téléphone) | Bouton « Bande-annonce » quand le serveur connaît une bande-annonce en ligne : il ouvre l'app YouTube ; un épisode propose celle de sa série | 0.28.0 |
+| 07/12 | Bande-annonce : YouTube s'ouvre sur son accueil sans lancer la vidéo ; bouton présent même quand la vidéo n'existe plus (TV) | La vidéo est ouverte directement dans l'app YouTube de la TV (Android TV, Fire TV) ou du téléphone ; le bouton n'apparaît que si YouTube confirme que la vidéo peut être regardée | 0.28.1 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
 ## Versions publiées sur la piste de test fermé
@@ -39,6 +40,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.26.3 | 01/12 | Badge vidéo sur les miniatures, vidéo ouverte sur sa vignette |
 | 0.27.0 | 01/12 | Barre du haut allégée (Actualiser dans les réglages), heure sur TV |
 | 0.28.0 | 05/12 | Bande-annonce YouTube sur les fiches |
+| 0.28.1 | 07/12 | Bande-annonce ouverte sur la bonne vidéo, bouton masqué si elle n'existe plus |
 
 ## Éléments pour le questionnaire
 
