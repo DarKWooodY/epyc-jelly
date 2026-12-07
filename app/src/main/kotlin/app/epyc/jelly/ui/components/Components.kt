@@ -55,6 +55,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -97,6 +101,29 @@ class FocusMemory {
 }
 
 val LocalFocusMemory = compositionLocalOf { FocusMemory() }
+
+/**
+ * What a screen loaded, kept for as long as the screen stays in the history: coming back to it shows
+ * the very same titles at once, so the list scrolls back to the line that was left instead of jumping
+ * while it loads again.
+ */
+val LocalKept = compositionLocalOf<MutableMap<String, Any?>> { HashMap() }
+
+@Composable
+fun <T> rememberKept(key: String, vararg inputs: Any?, init: () -> T): androidx.compose.runtime.MutableState<T> {
+	val store = LocalKept.current
+	val fullKey = if (inputs.isEmpty()) key else "$key#${inputs.contentHashCode()}"
+	@Suppress("UNCHECKED_CAST")
+	return remember(store, fullKey) { store.getOrPut(fullKey) { androidx.compose.runtime.mutableStateOf(init()) } as androidx.compose.runtime.MutableState<T> }
+}
+
+@Composable
+fun <T> rememberKeptList(key: String, vararg inputs: Any?): androidx.compose.runtime.snapshots.SnapshotStateList<T> {
+	val store = LocalKept.current
+	val fullKey = if (inputs.isEmpty()) key else "$key#${inputs.contentHashCode()}"
+	@Suppress("UNCHECKED_CAST")
+	return remember(store, fullKey) { store.getOrPut(fullKey) { androidx.compose.runtime.mutableStateListOf<T>() } as androidx.compose.runtime.snapshots.SnapshotStateList<T> }
+}
 
 @Composable
 fun Icon(icon: ImageVector, modifier: Modifier = Modifier, tint: Color = Color.Unspecified, size: Dp = 20.dp) {
@@ -472,6 +499,8 @@ fun <I> SectionRow(
 			LazyRow(
 				contentPadding = PaddingValues(horizontal = Edge, vertical = 12.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
+				// Coming back to a row lands on the card it was left on, as on the home screen of the TV
+				modifier = Modifier.focusRestorer(),
 			) {
 				items(items.size, key = if (key != null) { index -> key(items[index]) } else null) { index ->
 					card(index, items[index])
@@ -510,7 +539,9 @@ fun SkeletonRow(modifier: Modifier = Modifier, landscape: Boolean = true) {
 				.background(Abyss.Glass.copy(alpha = 0.12f * alpha))
 		)
 		Spacer(Modifier.height(14.dp))
-		Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+		// As wide as a real row: the cards run off the edge of the screen instead of being squeezed into
+		// a narrow grey block on the right
+		Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 			repeat(5) {
 				Box(
 					Modifier
@@ -578,3 +609,16 @@ fun Stack(vertical: Boolean, spacing: Dp, modifier: Modifier = Modifier, content
 		Row(modifier, horizontalArrangement = Arrangement.spacedBy(spacing), verticalAlignment = Alignment.CenterVertically) { content() }
 	}
 }
+
+/**
+ * Remote presses toward these sides stay inside the group: at the bottom of a wall of posters, down
+ * no longer sends the focus to whatever happens to lie further away (the alphabet, a button…).
+ */
+fun Modifier.keepFocusInside(down: Boolean = true, right: Boolean = false): Modifier = this
+	.focusProperties {
+		onExit = {
+			val direction = requestedFocusDirection
+			if ((down && direction == androidx.compose.ui.focus.FocusDirection.Down) || (right && direction == androidx.compose.ui.focus.FocusDirection.Right)) cancelFocusChange()
+		}
+	}
+	.focusGroup()

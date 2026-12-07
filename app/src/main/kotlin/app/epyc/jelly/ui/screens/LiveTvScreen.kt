@@ -58,6 +58,7 @@ import app.epyc.jelly.data.programLine
 import app.epyc.jelly.ui.LocalNav
 import app.epyc.jelly.ui.components.Focusable
 import app.epyc.jelly.ui.components.Icon
+import app.epyc.jelly.ui.components.rememberKept
 import app.epyc.jelly.ui.components.JellyLoader
 import app.epyc.jelly.ui.components.LandscapeCard
 import app.epyc.jelly.ui.components.NetImage
@@ -88,13 +89,13 @@ fun LiveTvScreen() {
 	val scope = rememberCoroutineScope()
 	val compact = LocalLayout.current.compact
 
-	var tab by remember { mutableStateOf(TvTab.Channels) }
-	var channels by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var tab by rememberKept("tab") { TvTab.Channels }
+	var channels by rememberKept("channels") { null as List<BaseItemDto>? }
 	var failed by remember { mutableStateOf(false) }
-	var guide by remember { mutableStateOf<Map<UUID, List<BaseItemDto>>>(emptyMap()) }
+	var guide by rememberKept("guide") { emptyMap<UUID, List<BaseItemDto>>() }
 	var guideWanted by remember { mutableIntStateOf(GUIDE_CHUNK) }
-	var recordings by remember { mutableStateOf<List<BaseItemDto>?>(null) }
-	var timers by remember { mutableStateOf<List<TimerInfoDto>?>(null) }
+	var recordings by rememberKept("recordings") { null as List<BaseItemDto>? }
+	var timers by rememberKept("timers") { null as List<TimerInfoDto>? }
 	var seriesTimers by remember { mutableStateOf<List<SeriesTimerInfoDto>>(emptyList()) }
 	// Grows after something was recorded, cancelled or deleted, so the lists are read again
 	var version by remember { mutableIntStateOf(0) }

@@ -45,6 +45,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
@@ -297,7 +301,9 @@ fun HomeScreen() {
 					state = listState,
 					contentPadding = PaddingValues(top = 18.dp, bottom = 220.dp),
 					verticalArrangement = Arrangement.spacedBy(10.dp),
-					modifier = Modifier.fillMaxSize(),
+					modifier = Modifier.fillMaxSize()
+						// Down from the top bar lands back on the card that was left
+						.focusRestorer(),
 				) {
 					if (compact) item { HeroInfo(hero, Modifier.padding(start = Edge, end = Edge).height(188.dp)) }
 					items(rows.size) { index -> rows[index](index) }
@@ -314,6 +320,15 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 	val session = Jelly.session.value
 	val compact = LocalLayout.current.compact
 
+	// Up from the page reaches the tab of the page being shown, not just the one above the focus
+	val current = remember { androidx.compose.ui.focus.FocusRequester() }
+	val enterOnTab = Modifier
+		.focusProperties {
+			onEnter = {
+				if (requestedFocusDirection == androidx.compose.ui.focus.FocusDirection.Up && runCatching { current.requestFocus() }.getOrDefault(false)) Unit
+			}
+		}
+		.focusGroup()
 	val tabs: @Composable (Modifier) -> Unit = { tabsModifier ->
 		LazyRow(
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -321,7 +336,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 			modifier = tabsModifier,
 		) {
 			item {
-				PillButton(str(R.string.home), onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null)
+				PillButton(str(R.string.home), onClick = { nav.home() }, focusKey = "tab-home", prominent = selected == null, modifier = if (selected == null) Modifier.focusRequester(current) else Modifier)
 			}
 			items(HomeStore.views, key = { it.id }) { view ->
 				PillButton(
@@ -332,6 +347,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 					},
 					focusKey = "tab-${view.id}",
 					prominent = selected == view.id,
+					modifier = if (selected == view.id) Modifier.focusRequester(current) else Modifier,
 				)
 			}
 		}
@@ -380,7 +396,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 	if (compact) {
 		// A phone is too narrow for everything on one line: the app and its shortcuts on top,
 		// the libraries on a line of their own that scrolls sideways
-		Column(modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
+		Column(modifier.then(enterOnTab).fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)) {
 			Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(start = Edge - 4.dp, end = Edge)) {
 				app.epyc.jelly.ui.components.JellyLogo(34.dp, animated = false)
 				if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 400 && !app.epyc.jelly.data.Music.active) {
@@ -394,7 +410,7 @@ fun TopBar(selected: UUID?, modifier: Modifier = Modifier) {
 	} else {
 		Row(
 			verticalAlignment = Alignment.CenterVertically,
-			modifier = modifier.fillMaxWidth().padding(start = Edge - 12.dp, end = Edge, top = 14.dp, bottom = 4.dp),
+			modifier = modifier.then(enterOnTab).fillMaxWidth().padding(start = Edge - 12.dp, end = Edge, top = 14.dp, bottom = 4.dp),
 		) {
 			tabs(Modifier.weight(1f))
 			Spacer(Modifier.width(12.dp))

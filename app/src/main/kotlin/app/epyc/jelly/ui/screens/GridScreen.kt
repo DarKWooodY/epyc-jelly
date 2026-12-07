@@ -53,6 +53,10 @@ import app.epyc.jelly.ui.LocalNav
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.Screen
 import app.epyc.jelly.ui.components.PosterCard
+import app.epyc.jelly.ui.components.rememberKept
+import app.epyc.jelly.ui.components.keepFocusInside
+import androidx.compose.ui.focus.focusRestorer
+import app.epyc.jelly.ui.components.rememberKeptList
 import app.epyc.jelly.ui.theme.Abyss
 import app.epyc.jelly.ui.theme.Edge
 import app.epyc.jelly.ui.theme.LocalLayout
@@ -72,7 +76,7 @@ fun GridScreen(source: GridSource) {
 	var filter by rememberSaveable { mutableStateOf(Repo.LibraryFilter.ALL) }
 	var genre by rememberSaveable { mutableStateOf<String?>(null) }
 	var letter by rememberSaveable { mutableStateOf<String?>(null) }
-	var genres by remember { mutableStateOf<List<String>>(emptyList()) }
+	var genres by rememberKept("genres") { emptyList<String>() }
 	var picker by remember { mutableStateOf<String?>(null) }
 	val library = (source as? GridSource.Library)?.view
 	val compact = LocalLayout.current.compact
@@ -80,11 +84,11 @@ fun GridScreen(source: GridSource) {
 
 	// The refresh button of the top bar starts the list over with what the server has now
 	val generation = HomeStore.generation
-	val items = remember(source, sort, filter, genre, letter, generation) { mutableStateListOf<BaseItemDto>() }
-	var total by remember(source, sort, filter, genre, letter, generation) { mutableIntStateOf(-1) }
-	var requested by remember(source, sort, filter, genre, letter, generation) { mutableIntStateOf(PAGE_SIZE) }
+	val items = rememberKeptList<BaseItemDto>("items", source, sort, filter, genre, letter, generation)
+	var total by rememberKept("total", source, sort, filter, genre, letter, generation) { -1 }
+	var requested by rememberKept("requested", source, sort, filter, genre, letter, generation) { PAGE_SIZE }
 	var error by remember(source, sort, filter, genre, letter, generation) { mutableStateOf<String?>(null) }
-	var focused by remember(source, sort, filter, genre, letter, generation) { mutableStateOf<BaseItemDto?>(null) }
+	var focused by rememberKept("focused", source, sort, filter, genre, letter, generation) { null as BaseItemDto? }
 
 	LaunchedEffect(source, sort, filter, genre, letter, generation, requested) {
 		if (total in 0..items.size) return@LaunchedEffect
@@ -110,7 +114,31 @@ fun GridScreen(source: GridSource) {
 		}.onFailure { error = it.message ?: str(R.string.could_not_load) }
 	}
 
-	val musicLibrary = (source as? GridSource.Library)?.view?.collectionType == org.jellyfin.sdk.model.api.CollectionType.MUSIC
+	// Back on the wall (or a title marked as seen from its menu): what changed meanwhile shows up in
+	// place, around the title that was left, without the posters moving
+	LaunchedEffect(nav.dataVersion) {
+		val shown = items.toList()
+		if (shown.isEmpty() || sort == Repo.LibrarySort.RANDOM) return@LaunchedEffect
+		val fresh = runCatching {
+			when (source) {
+				is GridSource.Library -> {
+					val at = shown.indexOfFirst { it.id == focused?.id }.coerceAtLeast(0)
+					val start = (at - PAGE_SIZE).coerceAtLeast(0)
+					Repo.libraryItems(source.view, start, PAGE_SIZE * 2, sort, filter, genre, letter).items
+				}
+				is GridSource.Children -> Repo.children(source.parent.id)
+				is GridSource.Person -> Repo.byPerson(source.id)
+			}
+		}.getOrNull() ?: return@LaunchedEffect
+		val byId = fresh.associateBy { it.id }
+		shown.forEachIndexed { index, old ->
+			val new = byId[old.id] ?: return@forEachIndexed
+			if (new != old && items.getOrNull(index)?.id == old.id) items[index] = new
+		}
+		focused = focused?.let { byId[it.id] ?: it }
+	}
+
+	val musicLibrary =(source as? GridSource.Library)?.view?.collectionType == org.jellyfin.sdk.model.api.CollectionType.MUSIC
 	Box(Modifier.fillMaxSize()) {
 		AuroraBackground()
 		Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -170,7 +198,10 @@ fun GridScreen(source: GridSource) {
 				contentPadding = PaddingValues(start = Edge, end = if (library != null) 14.dp else Edge, top = 10.dp, bottom = 48.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalArrangement = Arrangement.spacedBy(18.dp),
-				modifier = Modifier.weight(1f).fillMaxHeight(),
+				modifier = Modifier.weight(1f).fillMaxHeight()
+					// Back on the poster that was left when coming down from the filters; down on the last line stays there
+					.keepFocusInside()
+					.focusRestorer(),
 			) {
 				itemsIndexed(items, key = { _, item -> item.id }) { index, item ->
 					if (index >= items.size - 12 && items.size < total) {
@@ -236,8 +267,8 @@ fun GridScreen(source: GridSource) {
 @Composable
 fun SearchScreen() {
 	val nav = LocalNav.current
-	var query by remember { mutableStateOf("") }
-	var results by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var query by rememberKept("query") { "" }
+	var results by rememberKept("results") { null as List<BaseItemDto>? }
 
 	LaunchedEffect(query) {
 		val term = query.trim()
@@ -257,7 +288,7 @@ fun SearchScreen() {
 				contentPadding = PaddingValues(start = Edge, end = Edge, top = 32.dp, bottom = 48.dp),
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalArrangement = Arrangement.spacedBy(18.dp),
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier.fillMaxSize().keepFocusInside(),
 			) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
 					Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(bottom = 8.dp)) {
@@ -299,7 +330,7 @@ private fun LetterRail(selected: String?, onSelect: (String) -> Unit) {
 	Column(
 		verticalArrangement = Arrangement.SpaceEvenly,
 		horizontalAlignment = Alignment.CenterHorizontally,
-		modifier = Modifier.width(44.dp).fillMaxHeight().padding(top = 4.dp, bottom = 14.dp, end = 12.dp),
+		modifier = Modifier.width(44.dp).fillMaxHeight().padding(top = 4.dp, bottom = 14.dp, end = 12.dp).keepFocusInside(down = true, right = true),
 	) {
 		letters.forEach { letter ->
 			Focusable(

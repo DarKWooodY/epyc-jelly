@@ -40,6 +40,7 @@ import app.epyc.jelly.data.resolutionLabel
 import app.epyc.jelly.data.soundLabel
 import app.epyc.jelly.data.languageFlag
 import app.epyc.jelly.ui.components.Option
+import app.epyc.jelly.ui.components.rememberKept
 import app.epyc.jelly.ui.components.OptionsDialog
 import org.jellyfin.sdk.model.api.MediaStreamType
 import androidx.compose.foundation.shape.CircleShape
@@ -105,18 +106,18 @@ fun DetailsScreen(id: UUID) {
 	val nav = LocalNav.current
 	val scope = rememberCoroutineScope()
 
-	var item by remember { mutableStateOf<BaseItemDto?>(null) }
+	var item by rememberKept("item") { null as BaseItemDto? }
 	var error by remember { mutableStateOf<String?>(null) }
-	var seasons by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
-	var selectedSeason by remember { mutableStateOf<UUID?>(null) }
-	var episodes by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
-	var nextUp by remember { mutableStateOf<BaseItemDto?>(null) }
-	var similar by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
-	var trailer by remember { mutableStateOf<BaseItemDto?>(null) }
-	var onlineTrailer by remember { mutableStateOf<String?>(null) }
-	var highlightedEpisode by remember { mutableStateOf<BaseItemDto?>(null) }
-	var favorite by remember { mutableStateOf(false) }
-	var played by remember { mutableStateOf(false) }
+	var seasons by rememberKept("seasons") { emptyList<BaseItemDto>() }
+	var selectedSeason by rememberKept("season") { null as UUID? }
+	var episodes by rememberKept("episodes") { emptyList<BaseItemDto>() }
+	var nextUp by rememberKept("nextUp") { null as BaseItemDto? }
+	var similar by rememberKept("similar") { emptyList<BaseItemDto>() }
+	var trailer by rememberKept("trailer") { null as BaseItemDto? }
+	var onlineTrailer by rememberKept("onlineTrailer") { null as String? }
+	var highlightedEpisode by rememberKept("highlighted") { null as BaseItemDto? }
+	var favorite by rememberKept("favorite") { false }
+	var played by rememberKept("played") { false }
 	var showTechnical by remember { mutableStateOf(false) }
 	val listState = rememberLazyListState()
 

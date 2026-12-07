@@ -59,6 +59,9 @@ class Entry(val screen: Screen) {
 	val id: Int = nextId++
 	val focus = FocusMemory()
 
+	/** What the screen loaded, found again when the viewer comes back to it. */
+	val kept = HashMap<String, Any?>()
+
 	private companion object {
 		var nextId = 0
 	}

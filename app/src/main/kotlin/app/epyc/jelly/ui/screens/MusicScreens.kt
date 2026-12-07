@@ -77,6 +77,7 @@ import app.epyc.jelly.ui.components.JellyLoader
 import app.epyc.jelly.ui.components.NetImage
 import app.epyc.jelly.ui.components.PillButton
 import app.epyc.jelly.ui.components.PosterCard
+import app.epyc.jelly.ui.components.rememberKept
 import app.epyc.jelly.ui.theme.Abyss
 import app.epyc.jelly.ui.theme.Edge
 import app.epyc.jelly.ui.theme.LocalLayout
@@ -94,8 +95,8 @@ fun AlbumScreen(id: UUID) {
 	val nav = LocalNav.current
 	val context = LocalContext.current
 	val compact = LocalLayout.current.compact
-	var album by remember { mutableStateOf<BaseItemDto?>(null) }
-	var tracks by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var album by rememberKept("album") { null as BaseItemDto? }
+	var tracks by rememberKept("tracks") { null as List<BaseItemDto>? }
 	var failed by remember { mutableStateOf(false) }
 	LaunchedEffect(id) {
 		runCatching {
@@ -223,8 +224,8 @@ fun ArtistScreen(id: UUID) {
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
 	val compact = LocalLayout.current.compact
-	var artist by remember { mutableStateOf<BaseItemDto?>(null) }
-	var albums by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var artist by rememberKept("artist") { null as BaseItemDto? }
+	var albums by rememberKept("albums") { null as List<BaseItemDto>? }
 	LaunchedEffect(id) {
 		runCatching {
 			artist = Repo.item(id)
@@ -284,9 +285,9 @@ fun MusicBrowseScreen(viewId: UUID, title: String, kind: String) {
 	val nav = LocalNav.current
 	val context = LocalContext.current
 	val compact = LocalLayout.current.compact
-	var items by remember { mutableStateOf<List<BaseItemDto>>(emptyList()) }
-	var total by remember { mutableIntStateOf(-1) }
-	var wanted by remember { mutableIntStateOf(MUSIC_PAGE) }
+	var items by rememberKept("items") { emptyList<BaseItemDto>() }
+	var total by rememberKept("total") { -1 }
+	var wanted by rememberKept("wanted") { MUSIC_PAGE }
 	var failed by remember { mutableStateOf(false) }
 	// Loaded a page at a time, the next one when the end of the list comes near
 	LaunchedEffect(wanted) {

@@ -10,7 +10,12 @@ import app.epyc.jelly.ui.AppRoot
 
 class MainActivity : ComponentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
-		enableEdgeToEdge()
+		// The app is always dark: light system bars (a pale grey band on the right of a phone held
+		// sideways with three-button navigation) would stand out on every screen
+		enableEdgeToEdge(
+			statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+			navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+		)
 		super.onCreate(savedInstanceState)
 		DeepLink.handle(intent)
 		setContent { AppRoot() }

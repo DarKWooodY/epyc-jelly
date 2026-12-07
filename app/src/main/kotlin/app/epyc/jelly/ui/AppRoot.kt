@@ -208,7 +208,7 @@ private fun SignedIn() {
 			label = "screens",
 		) { entry ->
 			stateHolder.SaveableStateProvider(entry.id) {
-				CompositionLocalProvider(LocalFocusMemory provides entry.focus) {
+				CompositionLocalProvider(LocalFocusMemory provides entry.focus, app.epyc.jelly.ui.components.LocalKept provides entry.kept) {
 					when (val screen = entry.screen) {
 						Screen.Home -> HomeScreen()
 						Screen.Search -> SearchScreen()

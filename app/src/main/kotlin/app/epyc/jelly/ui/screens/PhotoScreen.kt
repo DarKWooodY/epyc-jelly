@@ -48,6 +48,7 @@ import app.epyc.jelly.data.Repo
 import app.epyc.jelly.data.str
 import app.epyc.jelly.ui.LocalNav
 import app.epyc.jelly.ui.components.Icon
+import app.epyc.jelly.ui.components.rememberKept
 import app.epyc.jelly.ui.components.JellyLoader
 import app.epyc.jelly.ui.components.NetImage
 import app.epyc.jelly.ui.components.PillButton
@@ -75,7 +76,7 @@ private val viewable = setOf(BaseItemKind.PHOTO, BaseItemKind.VIDEO)
 @Composable
 fun PhotoScreen(folderId: UUID?, startId: UUID?, autoplay: Boolean = false) {
 	val nav = LocalNav.current
-	var items by remember { mutableStateOf<List<BaseItemDto>?>(null) }
+	var items by rememberKept("items") { null as List<BaseItemDto>? }
 	var error by remember { mutableStateOf<String?>(null) }
 	// Survive a trip to the video player and back: the screen is composed anew on return
 	var currentId by rememberSaveable { mutableStateOf(startId?.toString()) }

@@ -26,6 +26,9 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 01/12 | Trop d'icônes en haut à droite, le bouton profil est coupé sur téléphone ; pas d'heure visible sur la TV (téléphone, TV) | « Actualiser » passe en première ligne des réglages (retour à l'accueil rechargé) ; l'heure s'affiche sous les icônes sur TV | 0.27.0 |
 | 05/12 | Pas de bouton pour voir la bande-annonce YouTube sur la fiche d'un film ou d'une série (TV, téléphone) | Bouton « Bande-annonce » quand le serveur connaît une bande-annonce en ligne : il ouvre l'app YouTube ; un épisode propose celle de sa série | 0.28.0 |
 | 07/12 | Bande-annonce : YouTube s'ouvre sur son accueil sans lancer la vidéo ; bouton présent même quand la vidéo n'existe plus (TV) | La vidéo est ouverte directement dans l'app YouTube de la TV (Android TV, Fire TV) ou du téléphone ; le bouton n'apparaît que si YouTube confirme que la vidéo peut être regardée | 0.28.1 |
+| 07/12 | Carré gris sur la droite à l'ouverture (tous appareils) | Les cartes d'attente de l'accueil ne sont plus écrasées en carré au bord droit ; barres système sombres (plus de bande grise en paysage sur téléphone) | 0.28.2 |
+| 07/12 | Retour arrière dans les listes de films/séries : saut de lignes, pas revenu au bon endroit | Chaque écran garde ce qu'il a chargé tant qu'il est dans l'historique : retour instantané sur le même titre, mise à jour sur place (vu / non vu) | 0.28.2 |
+| 07/12 | Navigation à la télécommande pas toujours calée | Haut depuis la page mène à l'onglet de la page ; bas revient sur la carte quittée ; chaque rangée retient sa position ; bas en fin de grille ne saute plus sur l'alphabet | 0.28.2 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
 ## Versions publiées sur la piste de test fermé
@@ -41,6 +44,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.27.0 | 01/12 | Barre du haut allégée (Actualiser dans les réglages), heure sur TV |
 | 0.28.0 | 05/12 | Bande-annonce YouTube sur les fiches |
 | 0.28.1 | 07/12 | Bande-annonce ouverte sur la bonne vidéo, bouton masqué si elle n'existe plus |
+| 0.28.2 | 07/12 | Carré gris au lancement, retour au bon endroit dans les listes, navigation télécommande recalée |
 
 ## Éléments pour le questionnaire
 
