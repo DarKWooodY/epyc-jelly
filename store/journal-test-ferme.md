@@ -45,6 +45,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.28.0 | 05/12 | Bande-annonce YouTube sur les fiches |
 | 0.28.1 | 07/12 | Bande-annonce ouverte sur la bonne vidéo, bouton masqué si elle n'existe plus |
 | 0.28.2 | 07/12 | Carré gris au lancement, retour au bon endroit dans les listes, navigation télécommande recalée |
+| 0.28.3 | 10/12 | Code et mises à jour déplacés vers le compte GitHub dodoepycapps (l'ancienne adresse redirige) |
 
 ## Éléments pour le questionnaire
 

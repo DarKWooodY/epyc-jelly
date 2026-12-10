@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 const here = dirname(fileURLToPath(import.meta.url));
 const out = join(here, "..", "www");
 const SITE = "https://epycjelly.com";
-const APK = "https://github.com/DarKWooodY/epyc-jelly/releases/latest";
-const GITHUB = "https://github.com/DarKWooodY/epyc-jelly";
+const APK = "https://github.com/dodoepycapps/epyc-jelly/releases/latest";
+const GITHUB = "https://github.com/dodoepycapps/epyc-jelly";
 const KOFI = "https://ko-fi.com/dodoepycapps";
 // The privacy policy lives on the site, one page per language (the address given to Google Play)
 const PRIVACY_EN = "/privacy/";

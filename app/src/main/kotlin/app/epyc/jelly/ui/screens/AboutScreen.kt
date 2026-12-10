@@ -50,7 +50,7 @@ import app.epyc.jelly.ui.theme.LocalLayout
 import app.epyc.jelly.ui.theme.T
 import app.epyc.jelly.ui.theme.Type
 
-private const val SOURCE_URL = "https://github.com/DarKWooodY/epyc-jelly"
+private const val SOURCE_URL = "https://github.com/dodoepycapps/epyc-jelly"
 private const val WEBSITE_URL = "https://epycjelly.com"
 
 /** The free software the app is built with, and the licence each part comes under. */
