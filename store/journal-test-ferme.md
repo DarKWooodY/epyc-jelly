@@ -29,6 +29,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 07/12 | Carré gris sur la droite à l'ouverture (tous appareils) | Les cartes d'attente de l'accueil ne sont plus écrasées en carré au bord droit ; barres système sombres (plus de bande grise en paysage sur téléphone) | 0.28.2 |
 | 07/12 | Retour arrière dans les listes de films/séries : saut de lignes, pas revenu au bon endroit | Chaque écran garde ce qu'il a chargé tant qu'il est dans l'historique : retour instantané sur le même titre, mise à jour sur place (vu / non vu) | 0.28.2 |
 | 07/12 | Navigation à la télécommande pas toujours calée | Haut depuis la page mène à l'onglet de la page ; bas revient sur la carte quittée ; chaque rangée retient sa position ; bas en fin de grille ne saute plus sur l'alphabet | 0.28.2 |
+| 11/12 | Téléphone avec boutons de navigation : la barre réapparaît au passage à l'épisode suivant | Le lecteur garde le plein écran et le paysage d'un épisode à l'autre, et recache les barres au retour dans l'app | 0.28.4 |
 | 01/12 | Impossible d'avancer dans un morceau de musique au doigt ou à la télécommande | La barre de progression de la musique se déplace au doigt (glisser avec aperçu) et à la télécommande (±10 s) | 0.26.0 |
 
 ## Versions publiées sur la piste de test fermé
@@ -46,6 +47,7 @@ Une ligne par retour, avec la version qui le corrige. Les testeurs ne sont pas n
 | 0.28.1 | 07/12 | Bande-annonce ouverte sur la bonne vidéo, bouton masqué si elle n'existe plus |
 | 0.28.2 | 07/12 | Carré gris au lancement, retour au bon endroit dans les listes, navigation télécommande recalée |
 | 0.28.3 | 10/12 | Code et mises à jour déplacés vers le compte GitHub dodoepycapps (l'ancienne adresse redirige) |
+| 0.28.4 | 11/12 | Plein écran gardé d'un épisode à l'autre sur téléphone (barre de navigation qui réapparaissait) |
 
 ## Éléments pour le questionnaire
 

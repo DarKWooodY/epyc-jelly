@@ -167,19 +167,21 @@ fun PlayerScreen(itemId: UUID, fromStart: Boolean, syncStartTicks: Long? = null)
 	DisposableEffect(activity, isTv) {
 		val window = activity?.window
 		if (window != null && !isTv) {
-			activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-			androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
-				systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-				hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-			}
+			FullScreen.players++
+			FullScreen.enter(activity)
 		}
 		onDispose {
 			if (window != null && !isTv) {
-				activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-				androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-					.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+				FullScreen.players--
+				// Next episode: the new player is already on screen when the old one leaves, so the
+				// bars only come back once no player is left (checked after the switch settles)
+				window.decorView.post { if (FullScreen.players == 0) FullScreen.leave(activity) }
 			}
 		}
+	}
+	// Back from another app or the notification shade: hide the bars again
+	LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+		if (!isTv && activity != null) FullScreen.enter(activity)
 	}
 
 	// Position is polled: ExoPlayer does not push it
@@ -1136,5 +1138,24 @@ private fun CenterButton(icon: androidx.compose.ui.graphics.vector.ImageVector, 
 			.semantics { contentDescription = label },
 	) {
 		app.epyc.jelly.ui.components.Icon(icon, tint = Color.White, size = size * 0.55f)
+	}
+}
+
+/** Phones and tablets: landscape without system bars while at least one player is on screen. */
+private object FullScreen {
+	var players = 0
+
+	fun enter(activity: android.app.Activity) {
+		activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+		androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
+			systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+			hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+		}
+	}
+
+	fun leave(activity: android.app.Activity) {
+		activity.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+		androidx.core.view.WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+			.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
 	}
 }
